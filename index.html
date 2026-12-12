@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dramacha Mini App</title>
+
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <style>
+        body {
+            background-color: #0f0f0f;
+            color: #ffffff;
+            font-family: sans-serif;
+            margin: 0;
+            padding: 15px;
+        }
+
+        h2 {
+            text-align: center;
+            color: #ff2a5f;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .card {
+            background: #1c1c1e;
+            border-radius: 12px;
+            overflow: hidden;
+            text-align: center;
+            padding-bottom: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+
+        .card h4 {
+            margin: 10px 5px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #ff2a5f;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 85%;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>🎬 Qisqa Seriallar</h2>
+
+    <div class="grid">
+
+        <div class="card">
+            <img
+                src="https://images.unsplash.com/photo-1485846234645-a62644f84728?w=500"
+                alt="Serial 1"
+            >
+
+            <h4>1-qism: Sirli uchrashuv</h4>
+
+            <button class="btn"
+                onclick="openVideo('https://t.me')">
+                ▶ Ko'rish
+            </button>
+        </div>
+
+        <div class="card">
+            <img
+                src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500"
+                alt="Serial 2"
+            >
+
+            <h4>2-qism: Kutilmagan burilish</h4>
+
+            <button class="btn"
+                onclick="openVideo('https://t.me')">
+                ▶ Ko'rish
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+
+        // Telegram WebApp bilan bog'lanish
+        const tg = window.Telegram?.WebApp || null;
+
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        // Video ochish funksiyasi
+        function openVideo(link) {
+
+            if (tg) {
+                if (link.includes("t.me/")) {
+                    tg.openTelegramLink(link);
+                } else {
+                    tg.openLink(link);
+                }
+            } else {
+                window.open(link, "_blank");
+            }
+
+        }
+
+    </script>
+
+</body>
+</html>
