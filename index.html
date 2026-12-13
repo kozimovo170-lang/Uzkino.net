@@ -738,5 +738,53 @@ updateProfile();
 listenMovies();
 
 </script>
+  try {
+    if (imgFile) {
+      img = await compressImage(imgFile);
+    }
+    if (vidFile) {
+      if (vidFile.size > 8 * 1024 * 1024) {
+        status.innerText = "Galereyadagi video 8 MB dan katta! Katta kinoni Telegram yoki saytga yuklab, havolasini (link) qo‘ying.";
+        btn.disabled = false;
+        return;
+      }
+      video = await new Promise((res) => {
+        const r = new FileReader();
+        r.onload = (e) => res(e.target.result);
+        r.readAsDataURL(vidFile);
+      });
+    }
+    if (!video) { status.innerText = "Video havolasini yoki faylini kiriting!"; btn.disabled = false; return; }
+
+    const movieData = {
+      id: Date.now(),
+      title: title,
+      name: title,
+      category: cat,
+      genre: cat,
+      poster: img || "https://placeholder.com",
+      img: img || "https://placeholder.com",
+      image: img || "https://placeholder.com",
+      video: video,
+      url: video,
+      link: video,
+      year: new Date().getFullYear()
+    };
+
+    await firebase.database().ref("movies").push(movieData);
+    status.innerText = "✅ Kino muvaffaqiyatli qo‘shildi!";
+    setTimeout(() => {
+      document.getElementById("uzAdminModal").style.display = "none";
+      status.innerText = "";
+      document.getElementById("mTitle").value = "";
+      document.getElementById("mImgUrl").value = "";
+      document.getElementById("mVidUrl").value = "";
+    }, 1000);
+  } catch (err) {
+    status.innerText = "Xatolik: " + err.message;
+  }
+  btn.disabled = false;
+}
+</script>
 </body>
 </html>
