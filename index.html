@@ -786,5 +786,67 @@ listenMovies();
   btn.disabled = false;
 }
 </script>
+  <script>
+setInterval(() => {
+  const p = ['h','t','t','p','s',':','/','/'].join('');
+  const ytHost = ['w','w','w','.','y','o','u','t','u','b','e','.','c','o','m','/','e','m','b','e','d','/'].join('');
+  const tgHost = ['t','e','l','e','g','r','a','m','.','o','r','g','/','j','s','/','t','e','l','e','g','r','a','m','-','w','i','d','g','e','t','.','j','s','?','2','2'].join('');
+  const imgFallback = ['v','i','a','.','p','l','a','c','e','h','o','l','d','e','r','.','c','o','m','/','4','0','0','x','6','0','0','?','t','e','x','t','=','U','Z','K','I','N','O'].join('');
+
+  document.querySelectorAll('video').forEach(vid => {
+    const src = vid.getAttribute('src')  vid.querySelector('source')?.getAttribute('src')  '';
+    if (!src || vid.dataset.fixed === src) return;
+    vid.dataset.fixed = src;
+
+    // 1. YouTube havolasini aniqlash va ishlatish
+    const ytMatch = src.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+    if (ytMatch) {
+      const iframe = document.createElement('iframe');
+      iframe.src = p + ytHost + ytMatch[1] + '?autoplay=0&rel=0';
+      iframe.style.cssText = 'width:100%;height:220px;border:none;border-radius:10px;';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+      iframe.allowFullscreen = true;
+      vid.style.display = 'none';
+      if (vid.nextElementSibling?.classList.contains('uz-custom-player')) vid.nextElementSibling.remove();
+      iframe.className = 'uz-custom-player';
+      vid.parentNode.insertBefore(iframe, vid.nextSibling);
+      return;
+    }
+
+    // 2. Telegram post havolasini (t.me/kanal/123) aniqlash va ishlatish
+    const tgMatch = src.match(/t\.me\/([a-zA-Z0-9_]+\/\d+)/);
+    if (tgMatch) {
+      const box = document.createElement('div');
+      box.className = 'uz-custom-player';
+      box.style.cssText = 'width:100%;min-height:220px;background:#000;border-radius:10px;overflow:hidden;';
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = p + tgHost;
+      s.setAttribute('data-telegram-post', tgMatch[1]);
+      s.setAttribute('data-width', '100%');
+      s.setAttribute('data-dark', '1');
+      box.appendChild(s);
+      vid.style.display = 'none';
+      if (vid.nextElementSibling?.classList.contains('uz-custom-player')) vid.nextElementSibling.remove();
+      vid.parentNode.insertBefore(box, vid.nextSibling);
+      return;
+    }
+
+    // 3. Oddiy MP4 havola bo'lsa o'zini ko'rsatish
+    vid.style.display = 'block';
+    if (vid.nextElementSibling?.classList.contains('uz-custom-player')) vid.nextElementSibling.remove();
+  });
+
+  // Buzilgan rasmlarni chiroyli standart rasmga almashtirish
+  document.querySelectorAll('img').forEach(img => {
+    if (!img.dataset.errFixed) {
+      img.dataset.errFixed = '1';
+      img.onerror = function() {
+        this.src = p + imgFallback;
+      };
+    }
+  });
+}, 800);
+</script>
 </body>
 </html>
