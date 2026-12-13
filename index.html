@@ -2,129 +2,472 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0b12">
+<title>UZKINO.NET — Kino olami</title>
 
-    <title>Dramacha Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-
-    <style>
-        body {
-            background-color: #0f0f0f;
-            color: #ffffff;
-            font-family: sans-serif;
-            margin: 0;
-            padding: 15px;
-        }
-
-        h2 {
-            text-align: center;
-            color: #ff2a5f;
-            margin-bottom: 20px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-
-        .card {
-            background: #1c1c1e;
-            border-radius: 12px;
-            overflow: hidden;
-            text-align: center;
-            padding-bottom: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-        }
-
-        .card img {
-            width: 100%;
-            height: 180px;
-            object-fit: cover;
-        }
-
-        .card h4 {
-            margin: 10px 5px;
-            font-size: 14px;
-        }
-
-        .btn {
-            background: #ff2a5f;
-            color: white;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-weight: bold;
-            cursor: pointer;
-            width: 85%;
-        }
-    </style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#090910;color:#fff;
+ font-family:Arial,sans-serif;
+ padding-bottom:90px;
+}
+button,input{font-family:inherit}
+button{cursor:pointer}
+header{
+ height:76px;background:#11111b;
+ border-bottom:1px solid #292936;
+ display:flex;align-items:center;
+ justify-content:space-between;
+ padding:0 17px;position:sticky;
+ top:0;z-index:20;
+}
+.logo{font-size:27px;font-weight:900;letter-spacing:-1px}
+.logo span{color:#f32853}
+.giftbtn{
+ background:#242431;color:white;
+ border:1px solid #393947;
+ border-radius:15px;padding:13px;
+ font-size:15px;
+}
+.page{display:none}
+.page.active{display:block}
+.hero{
+ margin:0 14px 25px;
+ min-height:340px;padding:32px 25px;
+ border-radius:30px;
+ border:1px solid #65213b;
+ background:
+ radial-gradient(ellipse at 80% 20%,#8d1643 0%,transparent 60%),
+ linear-gradient(135deg,#35101f,#11111b 85%);
+ display:flex;flex-direction:column;
+ justify-content:flex-end;
+}
+.tag{
+ color:#ff6487;font-weight:bold;
+ letter-spacing:5px;font-size:13px;
+}
+.hero h1{
+ font-size:39px;line-height:1.2;
+ margin:30px 0 22px;
+}
+.hero p{font-size:17px;color:#d1c6ce;line-height:1.7}
+.primary{
+ background:#f32652;color:white;
+ border:0;border-radius:15px;
+ padding:17px 22px;font-size:16px;
+ font-weight:bold;margin-top:28px;
+ width:max-content;
+}
+.search{
+ margin:20px 15px;
+ display:flex;align-items:center;
+ gap:12px;background:#1b1b27;
+ border:1px solid #373744;
+ border-radius:17px;padding:18px;
+}
+.search input{
+ width:100%;background:none;
+ border:0;outline:none;color:white;
+ font-size:16px;
+}
+.categories{
+ display:flex;gap:10px;
+ overflow-x:auto;padding:0 15px 10px;
+ scrollbar-width:none;
+}
+.categories button{
+ flex-shrink:0;
+ background:#20202c;color:#ddd;
+ border:1px solid #393947;
+ border-radius:30px;padding:13px 20px;
+ font-size:15px;
+}
+.categories button.active{
+ background:#f32652;border-color:#f32652;
+ color:white;
+}
+.section{padding:12px 15px;margin-top:18px}
+.section-title{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-bottom:20px;
+}
+.section-title h2{font-size:21px}
+.section-title span{color:#ff5278;font-size:14px}
+.movies{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:15px;
+}
+.movie{
+ background:#191923;border:1px solid #30303c;
+ border-radius:17px;overflow:hidden;
+ min-width:0;
+}
+.poster{
+ height:190px;
+ display:flex;align-items:center;
+ justify-content:center;
+ font-size:65px;
+ background:linear-gradient(145deg,#56172e,#171722);
+ position:relative;
+}
+.poster small{
+ position:absolute;top:10px;left:10px;
+ background:#ef2852;padding:5px 9px;
+ border-radius:7px;font-size:11px;
+}
+.movie-info{padding:12px}
+.movie-info h3{font-size:15px;margin-bottom:8px}
+.movie-info p{font-size:12px;color:#aaa}
+.movie-actions{display:flex;gap:7px;margin-top:12px}
+.watch{
+ flex:1;background:#ed2852;color:white;
+ border:0;border-radius:9px;padding:11px 5px;
+ font-weight:bold;
+}
+.heart{
+ background:#30303c;color:white;
+ border:0;border-radius:9px;
+ padding:10px;font-size:17px;
+}
+.empty{
+ color:#aaa;text-align:center;
+ padding:45px 10px;
+ line-height:2;
+}
+.giftbox{
+ padding:22px;border-radius:20px;
+ border:1px solid #63203c;
+ background:linear-gradient(130deg,#391329,#191925);
+ margin-bottom:15px;line-height:1.8;
+}
+.giftbox h2{margin-bottom:8px}
+.giftbox p{color:#ccc;font-size:14px}
+.balance{font-size:34px;color:#ff6686;font-weight:bold}
+.profilebox{
+ padding:23px;background:#1a1a26;
+ border:1px solid #333340;
+ border-radius:20px;text-align:center;
+}
+.avatar{
+ width:75px;height:75px;
+ border-radius:50%;background:#ef2852;
+ display:grid;place-items:center;
+ font-size:32px;margin:0 auto 15px;
+}
+.action{
+ width:100%;padding:16px;
+ margin-top:12px;border-radius:12px;
+ background:#242431;color:white;
+ border:1px solid #3b3b49;
+ text-align:left;font-size:15px;
+}
+.bottom{
+ position:fixed;bottom:0;left:0;width:100%;
+ height:78px;background:#11111b;
+ border-top:1px solid #30303a;
+ display:flex;justify-content:space-around;
+ align-items:center;z-index:30;
+ padding-bottom:env(safe-area-inset-bottom);
+}
+.nav{
+ background:none;border:0;color:#92929e;
+ font-size:12px;text-align:center;
+ min-width:18%;
+}
+.nav b{display:block;font-size:24px;margin-bottom:5px}
+.nav.active{color:#ff426b}
+.notice{
+ padding:12px;background:#28202a;
+ border-radius:10px;color:#ffc2d0;
+ font-size:12px;line-height:1.6;
+ margin-top:15px;
+}
+</style>
 </head>
 
 <body>
 
-    <h2>🎬 Qisqa Seriallar</h2>
+<header>
+ <div class="logo">UZ<span>KINO</span>.NET</div>
+ <button class="giftbtn" onclick="showPage('gifts')">
+ 🎁 Sovg'alar
+ </button>
+</header>
 
-    <div class="grid">
+<!-- BOSH SAHIFA -->
+<main id="home" class="page active">
 
-        <div class="card">
-            <img
-                src="https://images.unsplash.com/photo-1485846234645-a62644f84728?w=500"
-                alt="Serial 1"
-            >
+ <div class="hero">
+  <div class="tag">UZKINO.NET ORIGINAL</div>
+  <h1>Kino olamiga xush kelibsiz!</h1>
+  <p>Sevimli filmlaringiz, seriallaringiz va yangi premyeralar bir joyda.</p>
+  <button class="primary" onclick="showPage('search')">
+   Kinolarni ko'rish →
+  </button>
+ </div>
 
-            <h4>1-qism: Sirli uchrashuv</h4>
+ <div class="search">
+  🔍
+  <input id="homeSearch" placeholder="Kino yoki serial qidiring..."
+   oninput="searchMovies(this.value)">
+ </div>
 
-            <button class="btn"
-                onclick="openVideo('https://t.me')">
-                ▶ Ko'rish
-            </button>
-        </div>
+ <div class="categories" id="categories">
+  <button class="active" onclick="chooseCategory('Barchasi',this)">Barchasi</button>
+  <button onclick="chooseCategory('Jangari',this)">Jangari</button>
+  <button onclick="chooseCategory('Drama',this)">Drama</button>
+  <button onclick="chooseCategory('Komediya',this)">Komediya</button>
+  <button onclick="chooseCategory('Romantika',this)">Romantika</button>
+  <button onclick="chooseCategory('Serial',this)">Seriallar</button>
+ </div>
 
-        <div class="card">
-            <img
-                src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500"
-                alt="Serial 2"
-            >
+ <div class="section">
+  <div class="section-title">
+   <h2>🔥 Mashhur kinolar</h2>
+   <span onclick="showPage('search')">Barchasi →</span>
+  </div>
+  <div class="movies" id="homeMovies"></div>
+ </div>
+</main>
 
-            <h4>2-qism: Kutilmagan burilish</h4>
+<!-- QIDIRUV -->
+<section id="search" class="page">
+ <div class="section">
+  <h2>🔍 Kino qidirish</h2>
+  <div class="search">
+   <input id="searchPageInput"
+    placeholder="Kino nomini yozing..."
+    oninput="searchMovies(this.value)">
+  </div>
+  <div class="movies" id="searchMovies"></div>
+ </div>
+</section>
 
-            <button class="btn"
-                onclick="openVideo('https://t.me')">
-                ▶ Ko'rish
-            </button>
-        </div>
+<!-- SOVG'ALAR -->
+<section id="gifts" class="page">
+ <div class="section">
 
-    </div>
+  <div class="giftbox">
+   <h2>🎁 UZKINO.NET sovg'alari</h2>
+   <p>Faolligingiz uchun bonuslar to'plang!</p>
+   <div class="balance" id="balance">0 so'm</div>
+   <p>Bonus hisobingiz</p>
+  </div>
 
-    <script>
+  <h2 style="margin:22px 0">🏆 Mukofotlar</h2>
 
-        // Telegram WebApp bilan bog'lanish
-        const tg = window.Telegram?.WebApp || null;
+  <div class="giftbox">
+   🎬 Kino qo'shish
+   <h3>10 000 so'm</h3>
+   <p>Kino taklifini yuboring. Admin tasdiqlagandan so'ng bonus beriladi.</p>
+  </div>
 
-        if (tg) {
-            tg.ready();
-            tg.expand();
-        }
+  <div class="giftbox">
+   👥 Yangi odam taklif qilish
+   <h3>10 000 so'm</h3>
+   <p>Taklif qilingan foydalanuvchi tekshirilgandan so'ng bonus beriladi.</p>
+  </div>
 
-        // Video ochish funksiyasi
-        function openVideo(link) {
+  <div class="giftbox">
+   🍿 Kino tomosha qilish
+   <h3>10 000 so'm</h3>
+   <p>Tomosha vazifasi bajarilgani server orqali tasdiqlanishi kerak.</p>
+  </div>
 
-            if (tg) {
-                if (link.includes("t.me/")) {
-                    tg.openTelegramLink(link);
-                } else {
-                    tg.openLink(link);
-                }
-            } else {
-                window.open(link, "_blank");
-            }
+  <div class="notice">
+   Diqqat: mukofotlar hozircha namuna. Haqiqiy to'lovlar va bonuslar server orqali boshqariladi.
+  </div>
+ </div>
+</section>
 
-        }
+<!-- SEVIMLILAR -->
+<section id="favorites" class="page">
+ <div class="section">
+  <h2>❤️ Sevimli kinolarim</h2>
+  <br>
+  <div class="movies" id="favoriteMovies"></div>
+ </div>
+</section>
 
-    </script>
+<!-- PROFIL -->
+<section id="profile" class="page">
+ <div class="section">
+  <div class="profilebox">
+   <div class="avatar">👤</div>
+   <h2 id="userName">UZKINO.NET foydalanuvchisi</h2>
+   <p id="userId" style="color:#aaa;margin-top:10px">Mehmon</p>
+   <p style="color:#aaa;margin-top:8px">🎬 Kino ishqibozi</p>
+  </div>
+
+  <br>
+  <h3>⚙️ Sozlamalar</h3>
+  <button class="action" onclick="shareApp()">📤 Do'stga ulashish</button>
+  <button class="action" onclick="openBot()">🤖 Telegram bot</button>
+  <button class="action" onclick="showPage('gifts')">🎁 Mening sovg'alarim</button>
+  <button class="action" onclick="alert('UZKINO.NET')">ℹ️ Ilova haqida</button>
+ </div>
+</section>
+
+<!-- PASTKI MENYU -->
+<nav class="bottom">
+ <button class="nav active" onclick="showPage('home',this)">
+  <b>⌂</b>Bosh sahifa
+ </button>
+ <button class="nav" onclick="showPage('search',this)">
+  <b>⌕</b>Qidiruv
+ </button>
+ <button class="nav" onclick="showPage('gifts',this)">
+  <b>🎁</b>Sovg'alar
+ </button>
+ <button class="nav" onclick="showPage('favorites',this)">
+  <b>♥</b>Sevimlilar
+ </button>
+ <button class="nav" onclick="showPage('profile',this)">
+  <b>●</b>Profil
+ </button>
+</nav>
+
+<script>
+/* TELEGRAM MINI APP */
+const tg = window.Telegram?.WebApp;
+
+if(tg){
+ tg.ready();
+ tg.expand();
+
+ const user=tg.initDataUnsafe?.user;
+
+ if(user){
+  document.getElementById('userName').textContent =
+   [user.first_name,user.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
+
+  document.getElementById('userId').textContent =
+   'Telegram ID: '+user.id;
+ }
+}
+
+/* BOT */
+const BOT_URL='https://t.me/uzkino_net_uzbek_kin0_bot';
+
+function openBot(){
+ if(tg) tg.openTelegramLink(BOT_URL);
+ else window.open(BOT_URL,'_blank');
+}
+
+/* KINOLAR */
+const movies=[
+ {id:1,name:'Namuna kino 1',type:'Drama',year:2026,icon:'🎬'},
+ {id:2,name:'Namuna kino 2',type:'Jangari',year:2026,icon:'🍿'},
+ {id:3,name:'Namuna kino 3',type:'Romantika',year:2025,icon:'🎥'},
+ {id:4,name:'Namuna kino 4',type:'Komediya',year:2025,icon:'🌟'},
+ {id:5,name:'Namuna kino 5',type:'Serial',year:2026,icon:'📺'},
+ {id:6,name:'Namuna kino 6',type:'Drama',year:2025,icon:'🎞️'}
+];
+
+let favorites=JSON.parse(localStorage.getItem('uzkino_favorites')||'[]');
+let category='Barchasi';
+let query='';
+
+function movieCard(m){
+ const liked=favorites.includes(m.id);
+ return `
+ <article class="movie">
+  <div class="poster">
+   ${m.icon}
+   <small>${m.year}</small>
+  </div>
+  <div class="movie-info">
+   <h3>${m.name}</h3>
+   <p>${m.type} • ${m.year}</p>
+   <div class="movie-actions">
+    <button class="watch" onclick="watchMovie(${m.id})">▶ Ko'rish</button>
+    <button class="heart" onclick="toggleFavorite(${m.id})">${liked?'❤️':'♡'}</button>
+   </div>
+  </div>
+ </article>`;
+}
+
+function render(){
+ const filtered=movies.filter(m=>{
+  const categoryOK=category==='Barchasi'||m.type===category;
+  const searchOK=m.name.toLowerCase().includes(query.toLowerCase());
+  return categoryOK&&searchOK;
+ });
+
+ document.getElementById('homeMovies').innerHTML=
+  filtered.map(movieCard).join('') ||
+  '<div class="empty">Kinolar topilmadi.</div>';
+
+ document.getElementById('searchMovies').innerHTML=
+  filtered.map(movieCard).join('') ||
+  '<div class="empty">Kinolar topilmadi.</div>';
+
+ const fav=movies.filter(m=>favorites.includes(m.id));
+ document.getElementById('favoriteMovies').innerHTML=
+  fav.map(movieCard).join('') ||
+  '<div class="empty">❤️<br>Hozircha sevimli kinolar yo‘q.</div>';
+}
+
+function searchMovies(value){
+ query=value;
+ document.getElementById('homeSearch').value=value;
+ document.getElementById('searchPageInput').value=value;
+ render();
+}
+
+function chooseCategory(value,button){
+ category=value;
+ document.querySelectorAll('.categories button').forEach(b=>b.classList.remove('active'));
+ button.classList.add('active');
+ render();
+}
+
+function toggleFavorite(id){
+ if(favorites.includes(id)){
+  favorites=favorites.filter(x=>x!==id);
+ }else{
+  favorites.push(id);
+ }
+ localStorage.setItem('uzkino_favorites',JSON.stringify(favorites));
+ render();
+}
+
+function watchMovie(id){
+ const m=movies.find(x=>x.id===id);
+ alert(m.name+' uchun video havolasi hali qo‘shilmagan.');
+}
+
+/* SAHIFALAR */
+function showPage(id,btn){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+
+ document.querySelectorAll('.nav').forEach(n=>n.classList.remove('active'));
+ if(btn) btn.classList.add('active');
+
+ window.scrollTo(0,0);
+ render();
+}
+
+function shareApp(){
+ const url='https://kozimovo170-lang.github.io/Uzkino.net/';
+ if(tg){
+  tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(url));
+ }else if(navigator.share){
+  navigator.share({title:'UZKINO.NET',url:url});
+ }else{
+  navigator.clipboard.writeText(url).then(()=>alert('Havola nusxalandi!'));
+ }
+}
+
+render();
+</script>
 
 </body>
 </html>
