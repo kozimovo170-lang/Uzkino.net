@@ -3,471 +3,740 @@
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0b0b12">
-<title>UZKINO.NET — Kino olami</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>UZKINO.NET — Premium kino olami</title>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#080808;--panel:#141414;--red:#f20d24;
+--white:#fff;--muted:#999;--gold:#ffc928;
+}
+*{box-sizing:border-box}
 body{
- background:#090910;color:#fff;
- font-family:Arial,sans-serif;
- padding-bottom:90px;
+margin:0;background:var(--bg);color:white;
+font-family:Arial,sans-serif;padding-bottom:85px
 }
-button,input{font-family:inherit}
-button{cursor:pointer}
-header{
- height:76px;background:#11111b;
- border-bottom:1px solid #292936;
- display:flex;align-items:center;
- justify-content:space-between;
- padding:0 17px;position:sticky;
- top:0;z-index:20;
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0}
+.topbar{
+position:sticky;top:0;z-index:20;
+background:#090909ed;padding:14px;
+display:flex;justify-content:space-between;
+align-items:center;border-bottom:1px solid #292929
 }
-.logo{font-size:27px;font-weight:900;letter-spacing:-1px}
-.logo span{color:#f32853}
-.giftbtn{
- background:#242431;color:white;
- border:1px solid #393947;
- border-radius:15px;padding:13px;
- font-size:15px;
+.brand{font-size:23px;font-weight:900}
+.brand b{color:var(--red)}
+.top-actions{display:flex;gap:8px}
+.round{
+background:#222;color:white;border-radius:12px;
+width:40px;height:40px
 }
+main{max-width:760px;margin:auto;padding:14px}
 .page{display:none}
 .page.active{display:block}
-.hero{
- margin:0 14px 25px;
- min-height:340px;padding:32px 25px;
- border-radius:30px;
- border:1px solid #65213b;
- background:
- radial-gradient(ellipse at 80% 20%,#8d1643 0%,transparent 60%),
- linear-gradient(135deg,#35101f,#11111b 85%);
- display:flex;flex-direction:column;
- justify-content:flex-end;
-}
-.tag{
- color:#ff6487;font-weight:bold;
- letter-spacing:5px;font-size:13px;
-}
-.hero h1{
- font-size:39px;line-height:1.2;
- margin:30px 0 22px;
-}
-.hero p{font-size:17px;color:#d1c6ce;line-height:1.7}
-.primary{
- background:#f32652;color:white;
- border:0;border-radius:15px;
- padding:17px 22px;font-size:16px;
- font-weight:bold;margin-top:28px;
- width:max-content;
-}
 .search{
- margin:20px 15px;
- display:flex;align-items:center;
- gap:12px;background:#1b1b27;
- border:1px solid #373744;
- border-radius:17px;padding:18px;
+display:flex;align-items:center;gap:8px;
+background:#191919;border:1px solid #333;
+border-radius:13px;padding:0 12px;margin-bottom:15px
 }
 .search input{
- width:100%;background:none;
- border:0;outline:none;color:white;
- font-size:16px;
+background:none;border:0;outline:0;color:white;
+padding:14px 0;width:100%
 }
-.categories{
- display:flex;gap:10px;
- overflow-x:auto;padding:0 15px 10px;
- scrollbar-width:none;
+.hero{
+min-height:210px;border-radius:19px;
+background:linear-gradient(90deg,#080808,#08080888),
+url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1000') center/cover;
+padding:20px;display:flex;flex-direction:column;
+justify-content:end;margin-bottom:20px;
+border:1px solid #482027
 }
-.categories button{
- flex-shrink:0;
- background:#20202c;color:#ddd;
- border:1px solid #393947;
- border-radius:30px;padding:13px 20px;
- font-size:15px;
+.hero h1{font-size:30px;line-height:1.1}
+.hero p{color:#ddd;font-size:13px}
+.eyebrow{color:#ff5265;font-size:11px;font-weight:bold}
+.primary{
+background:linear-gradient(130deg,#ff2339,#b60018);
+color:white;padding:12px 17px;border-radius:11px;font-weight:bold
 }
-.categories button.active{
- background:#f32652;border-color:#f32652;
- color:white;
+.secondary{
+background:#242424;color:white;padding:11px 14px;
+border:1px solid #414141;border-radius:11px
 }
-.section{padding:12px 15px;margin-top:18px}
-.section-title{
- display:flex;justify-content:space-between;
- align-items:center;margin-bottom:20px;
+.section-head{
+display:flex;justify-content:space-between;
+align-items:center;margin:22px 0 12px
 }
-.section-title h2{font-size:21px}
-.section-title span{color:#ff5278;font-size:14px}
-.movies{
- display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr));
- gap:15px;
+.section-head h2{font-size:18px;margin:0}
+.section-head button{background:none;color:#ff4054}
+.chips{display:flex;gap:8px;overflow:auto;margin:10px 0}
+.chip{
+white-space:nowrap;background:#202020;color:white;
+border:1px solid #333;padding:9px 14px;border-radius:30px
 }
-.movie{
- background:#191923;border:1px solid #30303c;
- border-radius:17px;overflow:hidden;
- min-width:0;
+.chip.selected{background:#bd001b}
+.grid{
+display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+gap:11px
 }
+.movie{cursor:pointer;min-width:0}
 .poster{
- height:190px;
- display:flex;align-items:center;
- justify-content:center;
- font-size:65px;
- background:linear-gradient(145deg,#56172e,#171722);
- position:relative;
+height:155px;border-radius:12px;overflow:hidden;
+background:#222;position:relative
 }
-.poster small{
- position:absolute;top:10px;left:10px;
- background:#ef2852;padding:5px 9px;
- border-radius:7px;font-size:11px;
+.poster img{width:100%;height:100%;object-fit:cover}
+.tag{
+position:absolute;top:7px;left:7px;
+background:#d90020;padding:4px 6px;
+border-radius:5px;font-size:9px
 }
-.movie-info{padding:12px}
-.movie-info h3{font-size:15px;margin-bottom:8px}
-.movie-info p{font-size:12px;color:#aaa}
-.movie-actions{display:flex;gap:7px;margin-top:12px}
-.watch{
- flex:1;background:#ed2852;color:white;
- border:0;border-radius:9px;padding:11px 5px;
- font-weight:bold;
+.movie h3{font-size:12px;margin:7px 1px}
+.movie small{font-size:10px;color:#999}
+.empty{grid-column:1/-1;text-align:center;padding:30px;color:#999}
+.genre-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.genre{
+background:#191919;color:white;border:1px solid #333;
+border-radius:14px;padding:18px 5px;font-weight:bold
 }
-.heart{
- background:#30303c;color:white;
- border:0;border-radius:9px;
- padding:10px;font-size:17px;
+.genre span{display:block;font-size:25px;color:red}
+.bottomnav{
+position:fixed;bottom:0;left:0;right:0;
+z-index:30;background:#101010;
+border-top:1px solid #292929;
+display:flex;justify-content:space-around;
+padding:9px 2px calc(9px + env(safe-area-inset-bottom))
 }
-.empty{
- color:#aaa;text-align:center;
- padding:45px 10px;
- line-height:2;
+.navbtn{
+background:none;color:#888;font-size:10px;
+display:flex;flex-direction:column;align-items:center;gap:4px
 }
-.giftbox{
- padding:22px;border-radius:20px;
- border:1px solid #63203c;
- background:linear-gradient(130deg,#391329,#191925);
- margin-bottom:15px;line-height:1.8;
+.navbtn span{font-size:20px}
+.navbtn.active{color:#ff263e}
+.card{
+background:#191919;border:1px solid #333;
+border-radius:15px;padding:15px;margin:12px 0
 }
-.giftbox h2{margin-bottom:8px}
-.giftbox p{color:#ccc;font-size:14px}
-.balance{font-size:34px;color:#ff6686;font-weight:bold}
-.profilebox{
- padding:23px;background:#1a1a26;
- border:1px solid #333340;
- border-radius:20px;text-align:center;
-}
+.profile-head{display:flex;align-items:center;gap:13px}
 .avatar{
- width:75px;height:75px;
- border-radius:50%;background:#ef2852;
- display:grid;place-items:center;
- font-size:32px;margin:0 auto 15px;
+width:62px;height:62px;border-radius:50%;
+background:#292929;border:2px solid red;
+display:grid;place-items:center;font-size:27px
 }
-.action{
- width:100%;padding:16px;
- margin-top:12px;border-radius:12px;
- background:#242431;color:white;
- border:1px solid #3b3b49;
- text-align:left;font-size:15px;
+.muted{color:#999;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px}
+.stat{background:#101010;border-radius:10px;padding:12px 4px;text-align:center}
+.stat b{display:block;color:#ff4054;font-size:18px}
+.stat small{font-size:10px;color:#aaa}
+.menu-list{display:grid;gap:8px}
+.menu-item{
+background:#202020;color:white;border:1px solid #333;
+border-radius:11px;padding:14px;text-align:left
 }
-.bottom{
- position:fixed;bottom:0;left:0;width:100%;
- height:78px;background:#11111b;
- border-top:1px solid #30303a;
- display:flex;justify-content:space-around;
- align-items:center;z-index:30;
- padding-bottom:env(safe-area-inset-bottom);
+.field{
+width:100%;background:#0d0d0d;color:white;
+border:1px solid #383838;padding:12px;
+border-radius:10px;margin:5px 0
 }
-.nav{
- background:none;border:0;color:#92929e;
- font-size:12px;text-align:center;
- min-width:18%;
-}
-.nav b{display:block;font-size:24px;margin-bottom:5px}
-.nav.active{color:#ff426b}
+.formrow{margin:12px 0}
+.formrow label{display:block;color:#aaa;font-size:12px}
 .notice{
- padding:12px;background:#28202a;
- border-radius:10px;color:#ffc2d0;
- font-size:12px;line-height:1.6;
- margin-top:15px;
+background:#291116;border:1px solid #65202c;
+color:#ffc2c8;border-radius:12px;padding:12px;
+font-size:12px;line-height:1.5
+}
+.modal{
+display:none;position:fixed;inset:0;
+z-index:50;background:#000c;align-items:end;
+justify-content:center
+}
+.modal.show{display:flex}
+.modalbox{
+background:#151515;border-radius:20px 20px 0 0;
+padding:18px;width:100%;max-width:650px;
+max-height:88vh;overflow:auto
+}
+.modalhead{display:flex;justify-content:space-between}
+.close{background:#292929;color:white;padding:9px;border-radius:9px}
+.detailposter{
+width:110px;height:150px;object-fit:cover;
+border-radius:10px;float:left;margin-right:13px
+}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.actions button{flex:1}
+.playerbox{background:#000;margin:15px 0;border-radius:12px;overflow:hidden}
+.playerbox video{width:100%;max-height:330px}
+.playerplaceholder{text-align:center;padding:40px;color:#aaa}
+.footer{text-align:center;color:#666;padding:25px;font-size:10px}
+@media(min-width:600px){
+.grid{grid-template-columns:repeat(4,1fr)}
+.poster{height:205px}
 }
 </style>
 </head>
 
 <body>
 
-<header>
- <div class="logo">UZ<span>KINO</span>.NET</div>
- <button class="giftbtn" onclick="showPage('gifts')">
- 🎁 Sovg'alar
- </button>
+<header class="topbar">
+<div class="brand">♛ UZKINO<b>.NET</b></div>
+<div class="top-actions">
+<button class="round" onclick="showPage('gifts')">🎁</button>
+<button class="round" onclick="toast('Bildirishnomalar')">♧</button>
+</div>
 </header>
 
-<!-- BOSH SAHIFA -->
-<main id="home" class="page active">
+<main>
 
- <div class="hero">
-  <div class="tag">UZKINO.NET ORIGINAL</div>
-  <h1>Kino olamiga xush kelibsiz!</h1>
-  <p>Sevimli filmlaringiz, seriallaringiz va yangi premyeralar bir joyda.</p>
-  <button class="primary" onclick="showPage('search')">
-   Kinolarni ko'rish →
-  </button>
- </div>
+<section id="home" class="page active">
+<div class="search">
+⌕ <input id="searchHome" placeholder="Kino qidirish..." oninput="renderMovies()">
+</div>
 
- <div class="search">
-  🔍
-  <input id="homeSearch" placeholder="Kino yoki serial qidiring..."
-   oninput="searchMovies(this.value)">
- </div>
+<div class="hero">
+<div class="eyebrow">UZKINO.NET ORIGINAL</div>
+<h1>KINO DUNYOSI<br><span style="color:#ff263e">SEN BILAN</span></h1>
+<p>Sevimli filmlaringizni bir joyda kashf eting.</p>
+<button class="primary" onclick="showPage('movies')">▶ Kinolarni ko‘rish</button>
+</div>
 
- <div class="categories" id="categories">
-  <button class="active" onclick="chooseCategory('Barchasi',this)">Barchasi</button>
-  <button onclick="chooseCategory('Jangari',this)">Jangari</button>
-  <button onclick="chooseCategory('Drama',this)">Drama</button>
-  <button onclick="chooseCategory('Komediya',this)">Komediya</button>
-  <button onclick="chooseCategory('Romantika',this)">Romantika</button>
-  <button onclick="chooseCategory('Serial',this)">Seriallar</button>
- </div>
+<div class="chips">
+<button class="chip selected" onclick="setFilter('Barchasi',this)">Barchasi</button>
+<button class="chip" onclick="setFilter('Drama',this)">Drama</button>
+<button class="chip" onclick="setFilter('Jangari',this)">Jangari</button>
+<button class="chip" onclick="setFilter('Komediya',this)">Komediya</button>
+<button class="chip" onclick="setFilter('Fantastika',this)">Fantastika</button>
+<button class="chip" onclick="setFilter('Triller',this)">Triller</button>
+</div>
 
- <div class="section">
-  <div class="section-title">
-   <h2>🔥 Mashhur kinolar</h2>
-   <span onclick="showPage('search')">Barchasi →</span>
-  </div>
-  <div class="movies" id="homeMovies"></div>
- </div>
+<div class="section-head"><h2>🔥 Mashhur kinolar</h2></div>
+<div class="grid" id="homeGrid"></div>
+
+<div class="section-head"><h2>✨ Yangi qo‘shilganlar</h2></div>
+<div class="grid" id="newGrid"></div>
+<div class="footer">UZKINO.NET</div>
+</section>
+
+<section id="movies" class="page">
+<div class="section-head"><h2>🎬 Kino katalogi</h2><span id="movieCount" class="muted"></span></div>
+<div class="search">⌕ <input id="searchMovies" placeholder="Kino qidirish..." oninput="renderMovies()"></div>
+<div class="grid" id="movieGrid"></div>
+</section>
+
+<section id="genres" class="page">
+<div class="section-head"><h2>☷ Janrlar</h2></div>
+<div class="genre-grid">
+<button class="genre" onclick="genreGo('Jangari')"><span>⚔</span>Jangari</button>
+<button class="genre" onclick="genreGo('Drama')"><span>🎭</span>Drama</button>
+<button class="genre" onclick="genreGo('Komediya')"><span>☻</span>Komediya</button>
+<button class="genre" onclick="genreGo('Fantastika')"><span>🚀</span>Fantastika</button>
+<button class="genre" onclick="genreGo('Triller')"><span>⚡</span>Triller</button>
+<button class="genre" onclick="genreGo('Serial')"><span>📺</span>Serial</button>
+<button class="genre" onclick="genreGo('Multfilm')"><span>🧸</span>Multfilm</button>
+<button class="genre" onclick="genreGo('Tarixiy')"><span>🏛</span>Tarixiy</button>
+<button class="genre" onclick="genreGo('Romantik')"><span>♥</span>Romantik</button>
+</div>
+</section>
+
+<section id="gifts" class="page">
+<div class="section-head">
+<h2>🎁 Sovg‘alar do‘koni</h2>
+<span class="muted">Ball: <b id="giftPoints">0</b></span>
+</div>
+<div class="hero">
+<div class="eyebrow">BONUS MARKAZI</div>
+<h1>Ball yig‘ing,<br>sovg‘a oling!</h1>
+<p>Faollik orqali ball to‘plang.</p>
+</div>
+<div class="card">
+<h3>🎯 Kunlik bonus</h3>
+<button class="primary" onclick="dailyBonus()">Bonus olish (+10 ball)</button>
+</div>
+<div class="card">
+<h3>👥 Do‘stni taklif qilish</h3>
+<button class="secondary" onclick="shareInvite()">Havolani ulashish</button>
+</div>
+<div class="notice">Ballar hozircha demo ball hisoblanadi. Ularni haqiqiy pul deb hisoblamang.</div>
+</section>
+
+<section id="profile" class="page">
+<div class="section-head"><h2>👤 Mening profilim</h2></div>
+<div class="card">
+<div class="profile-head">
+<div class="avatar">👑</div>
+<div>
+<h2 id="profileName">Mehmon</h2>
+<div class="muted">UZKINO a'zosi</div>
+</div>
+</div>
+<div class="stats">
+<div class="stat"><b id="watchedCount">0</b><small>Ko‘rildi</small></div>
+<div class="stat"><b id="favoriteCount">0</b><small>Sevimli</small></div>
+<div class="stat"><b id="profilePoints">0</b><small>Ball</small></div>
+</div>
+</div>
+<div class="card menu-list">
+<button class="menu-item" onclick="showPage('favorites')">❤️ Sevimlilar</button>
+<button class="menu-item" onclick="showPage('history')">◷ Ko‘rish tarixi</button>
+<button class="menu-item" onclick="showPage('admin')">⚙ Admin panel</button>
+<button class="menu-item" onclick="editName()">✎ Ismni o‘zgartirish</button>
+</div>
+</section>
+
+<section id="favorites" class="page">
+<div class="section-head"><h2>❤️ Sevimlilarim</h2></div>
+<div class="grid" id="favoritesGrid"></div>
+</section>
+
+<section id="history" class="page">
+<div class="section-head"><h2>◷ Ko‘rish tarixi</h2>
+<button class="secondary" onclick="clearHistory()">Tozalash</button></div>
+<div class="grid" id="historyGrid"></div>
+</section>
+
+<section id="admin" class="page">
+<div class="section-head"><h2>🛠 Admin panel</h2></div>
+<div id="adminContent">
+<div class="notice">Admin huquqi tekshirilmoqda...</div>
+</div>
+</section>
+
 </main>
 
-<!-- QIDIRUV -->
-<section id="search" class="page">
- <div class="section">
-  <h2>🔍 Kino qidirish</h2>
-  <div class="search">
-   <input id="searchPageInput"
-    placeholder="Kino nomini yozing..."
-    oninput="searchMovies(this.value)">
-  </div>
-  <div class="movies" id="searchMovies"></div>
- </div>
-</section>
-
-<!-- SOVG'ALAR -->
-<section id="gifts" class="page">
- <div class="section">
-
-  <div class="giftbox">
-   <h2>🎁 UZKINO.NET sovg'alari</h2>
-   <p>Faolligingiz uchun bonuslar to'plang!</p>
-   <div class="balance" id="balance">0 so'm</div>
-   <p>Bonus hisobingiz</p>
-  </div>
-
-  <h2 style="margin:22px 0">🏆 Mukofotlar</h2>
-
-  <div class="giftbox">
-   🎬 Kino qo'shish
-   <h3>10 000 so'm</h3>
-   <p>Kino taklifini yuboring. Admin tasdiqlagandan so'ng bonus beriladi.</p>
-  </div>
-
-  <div class="giftbox">
-   👥 Yangi odam taklif qilish
-   <h3>10 000 so'm</h3>
-   <p>Taklif qilingan foydalanuvchi tekshirilgandan so'ng bonus beriladi.</p>
-  </div>
-
-  <div class="giftbox">
-   🍿 Kino tomosha qilish
-   <h3>10 000 so'm</h3>
-   <p>Tomosha vazifasi bajarilgani server orqali tasdiqlanishi kerak.</p>
-  </div>
-
-  <div class="notice">
-   Diqqat: mukofotlar hozircha namuna. Haqiqiy to'lovlar va bonuslar server orqali boshqariladi.
-  </div>
- </div>
-</section>
-
-<!-- SEVIMLILAR -->
-<section id="favorites" class="page">
- <div class="section">
-  <h2>❤️ Sevimli kinolarim</h2>
-  <br>
-  <div class="movies" id="favoriteMovies"></div>
- </div>
-</section>
-
-<!-- PROFIL -->
-<section id="profile" class="page">
- <div class="section">
-  <div class="profilebox">
-   <div class="avatar">👤</div>
-   <h2 id="userName">UZKINO.NET foydalanuvchisi</h2>
-   <p id="userId" style="color:#aaa;margin-top:10px">Mehmon</p>
-   <p style="color:#aaa;margin-top:8px">🎬 Kino ishqibozi</p>
-  </div>
-
-  <br>
-  <h3>⚙️ Sozlamalar</h3>
-  <button class="action" onclick="shareApp()">📤 Do'stga ulashish</button>
-  <button class="action" onclick="openBot()">🤖 Telegram bot</button>
-  <button class="action" onclick="showPage('gifts')">🎁 Mening sovg'alarim</button>
-  <button class="action" onclick="alert('UZKINO.NET')">ℹ️ Ilova haqida</button>
- </div>
-</section>
-
-<!-- PASTKI MENYU -->
-<nav class="bottom">
- <button class="nav active" onclick="showPage('home',this)">
-  <b>⌂</b>Bosh sahifa
- </button>
- <button class="nav" onclick="showPage('search',this)">
-  <b>⌕</b>Qidiruv
- </button>
- <button class="nav" onclick="showPage('gifts',this)">
-  <b>🎁</b>Sovg'alar
- </button>
- <button class="nav" onclick="showPage('favorites',this)">
-  <b>♥</b>Sevimlilar
- </button>
- <button class="nav" onclick="showPage('profile',this)">
-  <b>●</b>Profil
- </button>
+<nav class="bottomnav">
+<button class="navbtn active" data-page="home" onclick="showPage('home')"><span>⌂</span>Bosh sahifa</button>
+<button class="navbtn" data-page="movies" onclick="showPage('movies')"><span>▶</span>Kino</button>
+<button class="navbtn" data-page="genres" onclick="showPage('genres')"><span>▦</span>Janrlar</button>
+<button class="navbtn" data-page="gifts" onclick="showPage('gifts')"><span>🎁</span>Sovg‘alar</button>
+<button class="navbtn" data-page="profile" onclick="showPage('profile')"><span>♙</span>Profil</button>
 </nav>
 
+<div class="modal" id="movieModal" onclick="if(event.target===this)closeModal()">
+<div class="modalbox">
+<div class="modalhead"><b>Kino ma'lumoti</b><button class="close" onclick="closeModal()">✕</button></div>
+<div id="movieDetail"></div>
+</div>
+</div>
+
+<div class="modal" id="toastModal">
+<div class="modalbox">
+<div id="toastText"></div>
+<button class="primary" style="margin-top:15px" onclick="document.getElementById('toastModal').classList.remove('show')">Yopish</button>
+</div>
+</div>
+
 <script>
-/* TELEGRAM MINI APP */
-const tg = window.Telegram?.WebApp;
+/* FIREBASE SOZLAMALARI */
 
-if(tg){
- tg.ready();
- tg.expand();
+const firebaseConfig = {
+apiKey: "AIzaSyCRTgKcGOwIghwKpupHOQ3TfXzm8ucUYEg",
+authDomain: "uzkino-3b4fa.firebaseapp.com",
+databaseURL: "https://uzkino-3b4fa-default-rtdb.firebaseio.com",
+projectId: "uzkino-3b4fa",
+storageBucket: "uzkino-3b4fa.firebasestorage.app",
+messagingSenderId: "1085402444905",
+appId: "1:1085402444905:web:fdb3066b82f1ee418b9ef8",
+measurementId: "G-LVSL72NZ9Y"
+};
 
- const user=tg.initDataUnsafe?.user;
+let db=null;
+let firebaseReady=false;
 
- if(user){
-  document.getElementById('userName').textContent =
-   [user.first_name,user.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
-
-  document.getElementById('userId').textContent =
-   'Telegram ID: '+user.id;
- }
+try{
+firebase.initializeApp(firebaseConfig);
+db=firebase.database();
+firebaseReady=true;
+}catch(e){
+console.error("Firebase xatosi:",e);
 }
 
-/* BOT */
-const BOT_URL='https://t.me/uzkino_net_uzbek_kin0_bot';
+/* TELEGRAM */
 
-function openBot(){
- if(tg) tg.openTelegramLink(BOT_URL);
- else window.open(BOT_URL,'_blank');
+const tg=window.Telegram?.WebApp;
+let telegramUser=null;
+let telegramId=null;
+
+function initTelegram(){
+try{
+if(!tg)return;
+tg.ready();
+tg.expand();
+tg.setHeaderColor("#090909");
+tg.setBackgroundColor("#080808");
+
+telegramUser=tg.initDataUnsafe?.user||null;
+telegramId=telegramUser?.id ? String(telegramUser.id):null;
+
+if(telegramUser?.first_name && !localStorage.getItem("uzkino_name")){
+userName=telegramUser.first_name;
+save();
+}
+}catch(e){console.log(e)}
 }
 
-/* KINOLAR */
-const movies=[
- {id:1,name:'Namuna kino 1',type:'Drama',year:2026,icon:'🎬'},
- {id:2,name:'Namuna kino 2',type:'Jangari',year:2026,icon:'🍿'},
- {id:3,name:'Namuna kino 3',type:'Romantika',year:2025,icon:'🎥'},
- {id:4,name:'Namuna kino 4',type:'Komediya',year:2025,icon:'🌟'},
- {id:5,name:'Namuna kino 5',type:'Serial',year:2026,icon:'📺'},
- {id:6,name:'Namuna kino 6',type:'Drama',year:2025,icon:'🎞️'}
+/* ADMIN */
+
+const ADMIN_ID="8149705050";
+
+function isAdmin(){
+return telegramId===ADMIN_ID;
+}
+
+/* KINO MA'LUMOTLARI */
+
+const sampleMovies=[
+{id:1,title:"Tun qo‘riqchisi",genre:"Jangari",year:2024,poster:"https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?w=500",video:"",description:"Sirli voqealar va kutilmagan burilishlarga boy film.",rating:"8.8",tag:"TOP"},
+{id:2,title:"Yangi hayot",genre:"Drama",year:2025,poster:"https://images.unsplash.com/photo-1485846234645-a62644f84728?w=500",video:"",description:"Hayotdagi qiyinchiliklardan keyin yangi yo‘l topgan inson haqida.",rating:"9.1",tag:"YANGI"},
+{id:3,title:"Kelajak sari",genre:"Fantastika",year:2024,poster:"https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=500",video:"",description:"Kelajak va kashfiyotlar haqida.",rating:"8.5",tag:"TOP"},
+{id:4,title:"Kulgi kechasi",genre:"Komediya",year:2023,poster:"https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?w=500",video:"",description:"Do‘stlar bilan yuz bergan kulgili voqealar.",rating:"8.2",tag:""},
+{id:5,title:"So‘nggi sir",genre:"Triller",year:2025,poster:"https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500",video:"",description:"Sirli hikoya.",rating:"8.7",tag:"YANGI"}
 ];
 
-let favorites=JSON.parse(localStorage.getItem('uzkino_favorites')||'[]');
-let category='Barchasi';
-let query='';
+let movies=JSON.parse(localStorage.getItem("uzkino_movies")||"null")||sampleMovies;
+let favorites=JSON.parse(localStorage.getItem("uzkino_favs")||"[]");
+let history=JSON.parse(localStorage.getItem("uzkino_history")||"[]");
+let points=Number(localStorage.getItem("uzkino_points")||0);
+let activeFilter="Barchasi";
+let userName=localStorage.getItem("uzkino_name")||"Mehmon";
 
-function movieCard(m){
- const liked=favorites.includes(m.id);
- return `
- <article class="movie">
-  <div class="poster">
-   ${m.icon}
-   <small>${m.year}</small>
-  </div>
-  <div class="movie-info">
-   <h3>${m.name}</h3>
-   <p>${m.type} • ${m.year}</p>
-   <div class="movie-actions">
-    <button class="watch" onclick="watchMovie(${m.id})">▶ Ko'rish</button>
-    <button class="heart" onclick="toggleFavorite(${m.id})">${liked?'❤️':'♡'}</button>
-   </div>
-  </div>
- </article>`;
+function save(){
+localStorage.setItem("uzkino_movies",JSON.stringify(movies));
+localStorage.setItem("uzkino_favs",JSON.stringify(favorites));
+localStorage.setItem("uzkino_history",JSON.stringify(history));
+localStorage.setItem("uzkino_points",points);
+localStorage.setItem("uzkino_name",userName);
 }
 
-function render(){
- const filtered=movies.filter(m=>{
-  const categoryOK=category==='Barchasi'||m.type===category;
-  const searchOK=m.name.toLowerCase().includes(query.toLowerCase());
-  return categoryOK&&searchOK;
- });
+/* FIREBASE KATALOG SINXRONLASH */
 
- document.getElementById('homeMovies').innerHTML=
-  filtered.map(movieCard).join('') ||
-  '<div class="empty">Kinolar topilmadi.</div>';
+function listenMovies(){
+if(!db)return;
 
- document.getElementById('searchMovies').innerHTML=
-  filtered.map(movieCard).join('') ||
-  '<div class="empty">Kinolar topilmadi.</div>';
+db.ref("uzkino/movies").on("value",snapshot=>{
+const data=snapshot.val();
 
- const fav=movies.filter(m=>favorites.includes(m.id));
- document.getElementById('favoriteMovies').innerHTML=
-  fav.map(movieCard).join('') ||
-  '<div class="empty">❤️<br>Hozircha sevimli kinolar yo‘q.</div>';
+if(data && typeof data==="object"){
+movies=Object.values(data).filter(m=>m && m.id);
+save();
+renderMovies();
+}else{
+console.log("Firebase katalogi hozircha bo‘sh.");
+}
+},error=>{
+console.error("Firebase o‘qish xatosi:",error);
+});
 }
 
-function searchMovies(value){
- query=value;
- document.getElementById('homeSearch').value=value;
- document.getElementById('searchPageInput').value=value;
- render();
+async function uploadMovieToFirebase(movie){
+if(!db){
+toast("Firebase ulanmagan.");
+return false;
+}
+try{
+await db.ref("uzkino/movies/"+movie.id).set(movie);
+return true;
+}catch(e){
+console.error(e);
+toast("Firebase yozish taqiqlangan yoki internet xatosi.");
+return false;
+}
 }
 
-function chooseCategory(value,button){
- category=value;
- document.querySelectorAll('.categories button').forEach(b=>b.classList.remove('active'));
- button.classList.add('active');
- render();
+/* YORDAMCHI */
+
+function escapeHtml(s){
+return String(s??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#39;"
+}[c]));
 }
 
-function toggleFavorite(id){
- if(favorites.includes(id)){
-  favorites=favorites.filter(x=>x!==id);
- }else{
-  favorites.push(id);
- }
- localStorage.setItem('uzkino_favorites',JSON.stringify(favorites));
- render();
+function toast(msg){
+document.getElementById("toastText").textContent=msg;
+document.getElementById("toastModal").classList.add("show");
 }
 
-function watchMovie(id){
- const m=movies.find(x=>x.id===id);
- alert(m.name+' uchun video havolasi hali qo‘shilmagan.');
+function showPage(id){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+document.getElementById(id)?.classList.add("active");
+
+document.querySelectorAll(".navbtn").forEach(n=>{
+n.classList.toggle("active",n.dataset.page===id);
+});
+
+if(id==="favorites")renderSpecial("favoritesGrid",favorites);
+if(id==="history")renderSpecial("historyGrid",history);
+if(id==="profile")updateProfile();
+if(id==="admin")renderAdmin();
+
+window.scrollTo({top:0,behavior:"smooth"});
 }
 
-/* SAHIFALAR */
-function showPage(id,btn){
- document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
- document.getElementById(id).classList.add('active');
-
- document.querySelectorAll('.nav').forEach(n=>n.classList.remove('active'));
- if(btn) btn.classList.add('active');
-
- window.scrollTo(0,0);
- render();
+function setFilter(g,el){
+activeFilter=g;
+document.querySelectorAll(".chip").forEach(c=>c.classList.remove("selected"));
+el?.classList.add("selected");
+renderMovies();
 }
 
-function shareApp(){
- const url='https://kozimovo170-lang.github.io/Uzkino.net/';
- if(tg){
-  tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(url));
- }else if(navigator.share){
-  navigator.share({title:'UZKINO.NET',url:url});
- }else{
-  navigator.clipboard.writeText(url).then(()=>alert('Havola nusxalandi!'));
- }
+function genreGo(g){
+activeFilter=g;
+showPage("movies");
+renderMovies();
 }
 
-render();
+function card(m){
+return `
+<article class="movie" onclick="openMovie(${Number(m.id)})">
+<div class="poster">
+<img src="${escapeHtml(m.poster||"")}" onerror="this.src='https://placehold.co/400x600/171717/fff?text=UZKINO'">
+${m.tag?`<span class="tag">${escapeHtml(m.tag)}</span>`:""}
+</div>
+<h3>${escapeHtml(m.title)}</h3>
+<small>⭐ ${escapeHtml(m.rating||"Yangi")} • ${escapeHtml(m.year||"")}</small>
+</article>`;
+}
+
+function renderMovies(){
+let q=((document.getElementById("searchHome")?.value||"")+" "+(document.getElementById("searchMovies")?.value||"")).trim().toLowerCase();
+
+let list=movies.filter(m=>
+(activeFilter==="Barchasi"||m.genre===activeFilter)&&
+(!q||String(m.title).toLowerCase().includes(q)||String(m.genre).toLowerCase().includes(q))
+);
+
+let html=list.map(card).join("")||'<div class="empty">😕 Kino topilmadi</div>';
+
+["homeGrid","movieGrid"].forEach(id=>{
+let el=document.getElementById(id);
+if(el)el.innerHTML=html;
+});
+
+let ng=document.getElementById("newGrid");
+if(ng)ng.innerHTML=movies.slice(-4).reverse().map(card).join("");
+
+let count=document.getElementById("movieCount");
+if(count)count.textContent=list.length+" ta";
+}
+
+function renderSpecial(id,ids){
+let el=document.getElementById(id);
+let list=ids.map(id=>movies.find(m=>m.id===id)).filter(Boolean);
+el.innerHTML=list.map(card).join("")||'<div class="empty">Hozircha bu yer bo‘sh.</div>';
+}
+
+/* KINO OCHISH */
+
+function openMovie(id){
+let m=movies.find(x=>x.id===id);
+if(!m)return;
+
+history=[id,...history.filter(x=>x!==id)].slice(0,30);
+save();
+
+let isFav=favorites.includes(id);
+
+let video=m.video?
+`<div class="playerbox"><video controls playsinline src="${escapeHtml(m.video)}"></video></div>`:
+`<div class="playerbox"><div class="playerplaceholder">▶<br>Video manbasi hali qo‘shilmagan</div></div>`;
+
+document.getElementById("movieDetail").innerHTML=`
+<div style="margin-top:15px;overflow:auto">
+<img class="detailposter" src="${escapeHtml(m.poster)}">
+<h2>${escapeHtml(m.title)}</h2>
+<div class="muted">${escapeHtml(m.genre)} • ${escapeHtml(m.year)} • ⭐ ${escapeHtml(m.rating||"Yangi")}</div>
+<p>${escapeHtml(m.description||"Ma'lumot yo‘q")}</p>
+</div>
+${video}
+<div class="actions">
+<button class="primary" onclick="toggleFav(${Number(id)})">${isFav?"♥ Sevimlidan olish":"♡ Sevimliga qo‘shish"}</button>
+<button class="secondary" onclick="shareMovie(${Number(id)})">↗ Ulashish</button>
+</div>`;
+
+document.getElementById("movieModal").classList.add("show");
+updateProfile();
+}
+
+function closeModal(){
+document.getElementById("movieModal").classList.remove("show");
+}
+
+function toggleFav(id){
+favorites=favorites.includes(id)?
+favorites.filter(x=>x!==id):[...favorites,id];
+save();
+openMovie(id);
+updateProfile();
+}
+
+function shareMovie(id){
+let m=movies.find(x=>x.id===id);
+if(!m)return;
+
+let text="UZKINO.NET — "+m.title;
+
+if(tg?.openTelegramLink){
+tg.openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(location.href)+"&text="+encodeURIComponent(text));
+}else if(navigator.share){
+navigator.share({title:m.title,text,url:location.href}).catch(()=>{});
+}else{
+toast("Ulashish funksiyasi mavjud emas.");
+}
+}
+
+/* ADMIN PANEL */
+
+function renderAdmin(){
+const el=document.getElementById("adminContent");
+
+if(!isAdmin()){
+el.innerHTML='<div class="notice">⛔ Admin panel faqat ruxsat berilgan Telegram akkauntiga mo‘ljallangan.</div>';
+return;
+}
+
+el.innerHTML=`
+<div class="notice">Admin panel. Haqiqiy himoya Firebase Rules va server tekshiruvi bilan amalga oshirilishi kerak.</div>
+<div class="card">
+<h3>＋ Kino qo‘shish</h3>
+<div class="formrow"><label>Kino nomi *</label><input class="field" id="addTitle"></div>
+<div class="formrow"><label>Poster URL</label><input class="field" id="addPoster"></div>
+<div class="formrow"><label>Video URL</label><input class="field" id="addVideo"></div>
+<div class="formrow"><label>Janr</label>
+<select class="field" id="addGenre">
+<option>Drama</option><option>Jangari</option>
+<option>Komediya</option><option>Fantastika</option>
+<option>Triller</option><option>Serial</option>
+<option>Multfilm</option><option>Tarixiy</option>
+<option>Romantik</option>
+</select></div>
+<div class="formrow"><label>Yil</label><input class="field" id="addYear" type="number" value="2026"></div>
+<div class="formrow"><label>Ma'lumot</label><textarea class="field" id="addDescription"></textarea></div>
+<button class="primary" style="width:100%" onclick="addMovie()">＋ Kino qo‘shish</button>
+</div>
+<div class="card">
+<h3>📊 Statistika</h3>
+<p class="muted">Katalogda ${movies.length} ta kino mavjud.</p>
+<button class="secondary" onclick="exportMovies()">JSON yuklash</button>
+</div>`;
+}
+
+async function addMovie(){
+if(!isAdmin()){
+toast("Admin ruxsati yo‘q.");
+return;
+}
+
+let title=document.getElementById("addTitle").value.trim();
+if(!title){
+toast("Kino nomini kiriting.");
+return;
+}
+
+let poster=document.getElementById("addPoster").value.trim();
+let video=document.getElementById("addVideo").value.trim();
+
+if((poster&&!/^https?:\/\//i.test(poster))||(video&&!/^https?:\/\//i.test(video))){
+toast("Havola http yoki https bilan boshlanishi kerak.");
+return;
+}
+
+let m={
+id:Date.now(),
+title,
+poster:poster||"https://placehold.co/400x600/171717/fff?text=UZKINO",
+video,
+genre:document.getElementById("addGenre").value,
+year:document.getElementById("addYear").value,
+description:document.getElementById("addDescription").value,
+rating:"Yangi",
+tag:"YANGI"
+};
+
+let uploaded=await uploadMovieToFirebase(m);
+
+if(!uploaded)return;
+
+movies.push(m);
+save();
+renderMovies();
+renderAdmin();
+toast("Kino Firebase katalogiga qo‘shildi.");
+}
+
+function exportMovies(){
+let blob=new Blob([JSON.stringify(movies,null,2)],{type:"application/json"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="uzkino-katalog.json";
+a.click();
+URL.revokeObjectURL(a.href);
+}
+
+/* PROFIL */
+
+function updateProfile(){
+document.getElementById("profileName").textContent=userName;
+document.getElementById("watchedCount").textContent=history.length;
+document.getElementById("favoriteCount").textContent=favorites.length;
+document.getElementById("profilePoints").textContent=points;
+document.getElementById("giftPoints").textContent=points;
+}
+
+function editName(){
+let n=prompt("Ismingizni kiriting:",userName);
+if(n&&n.trim()){
+userName=n.trim().slice(0,30);
+save();
+updateProfile();
+}
+}
+
+/* BONUS */
+
+function dailyBonus(){
+let today=new Date().toDateString();
+
+if(localStorage.getItem("uzkino_daily")===today){
+toast("Bugungi bonusni oldingiz.");
+return;
+}
+
+points+=10;
+localStorage.setItem("uzkino_daily",today);
+save();
+updateProfile();
+toast("10 ball qo‘shildi!");
+}
+
+function shareInvite(){
+let url=location.href;
+if(tg?.openTelegramLink){
+tg.openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(url));
+}else if(navigator.share){
+navigator.share({title:"UZKINO.NET",url}).catch(()=>{});
+}else{
+toast("Ulashish hozircha mavjud emas.");
+}
+}
+
+function clearHistory(){
+if(confirm("Tarixni tozalaysizmi?")){
+history=[];
+save();
+renderSpecial("historyGrid",history);
+updateProfile();
+}
+}
+
+/* ISHGA TUSHIRISH */
+
+initTelegram();
+renderMovies();
+updateProfile();
+listenMovies();
+
 </script>
-
 </body>
 </html>
