@@ -1,310 +1,2167 @@
-<!DOCTYPE html>
-<html lang="uz" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050509" />
-  <meta name="description" content="LINGOX — 12+ tilni interaktiv o'rganish platformasi" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self';" />
-  <title>LINGOX — Har tilni o'rgan</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            obsidian: { 950: "#050509", 900: "#0d0a1a", 800: "#16112b", 700: "#241d42" },
-            royal: { 400: "#a78bfa", 500: "#7c3aed", 600: "#6d28d9" },
-            gold: { 400: "#f3cf70", 500: "#e5b84b" }
-          },
-          fontFamily: {
-            sans: ["Plus Jakarta Sans", "Noto Sans Arabic", "system-ui", "sans-serif"],
-            display: ["Space Grotesk", "Plus Jakarta Sans", "sans-serif"]
+ck') {
+      score += (engine.checksGiven.w - engine.checksGiven.b) * 180;
+    }
+    return score;
+  }
+
+  function orderMoves(engine, moves) {
+    return moves.sort((a, b) => {
+      let sa = 0, sb = 0;
+      if (a.capture) {
+        const vic = engine.board[a.to]?.type || 'p';
+        const att = engine.board[a.from]?.type || 'p';
+        sa += 10 * VAL[vic] - VAL[att];
+      }
+      if (b.capture) {
+        const vic = engine.board[b.to]?.type || 'p';
+        const att = engine.board[b.from]?.type || 'p';
+        sb += 10 * VAL[vic] - VAL[att];
+      }
+      if (a.promo) sa += VAL[a.promo];
+      if (b.promo) sb += VAL[b.promo];
+      if (a.castle) sa += 60;
+      if (b.castle) sb += 60;
+      return sb - sa;
+    });
+  }
+
+  function quiescence(engine, alpha, beta, maximizing, qDepth = 0) {
+    const standPat = evaluate(engine);
+    if (qDepth >= 3) return standPat;
+    if (maximizing) {
+      if (standPat >= beta) return beta;
+      if (alpha < standPat) alpha = standPat;
+      const captures = orderMoves(engine, engine.generateLegalMoves('w').filter(m => m.capture || m.promo));
+      for (const m of captures) {
+        const snap = engine.cloneState();
+        engine.applyMoveRaw(m);
+        const score = quiescence(engine, alpha, beta, false, qDepth + 1);
+        engine.restoreState(snap);
+        if (score >= beta) return beta;
+        if (score > alpha) alpha = score;
+      }
+      return alpha;
+    } else {
+      if (standPat <= alpha) return alpha;
+      if (beta > standPat) beta = standPat;
+      const captures = orderMoves(engine, engine.generateLegalMoves('b').filter(m => m.capture || m.promo));
+      for (const m of captures) {
+        const snap = engine.cloneState();
+        engine.applyMoveRaw(m);
+        const score = quiescence(engine, alpha, beta, true, qDepth + 1);
+        engine.restoreState(snap);
+        if (score <= alpha) return alpha;
+        if (score < beta) beta = score;
+      }
+      return beta;
+    }
+  }
+
+  function alphaBeta(engine, depth, alpha, beta, maximizing) {
+    const status = engine.getGameStatus();
+    if (status.over) {
+      if (status.winner === 'w') return 50000 + depth * 100;
+      if (status.winner === 'b') return -50000 - depth * 100;
+      return 0;
+    }
+    if (depth <= 0) return quiescence(engine, alpha, beta, maximizing, 0);
+
+    const moves = orderMoves(engine, engine.generateLegalMoves(engine.turn));
+    if (maximizing) {
+      let maxEval = -Infinity;
+      for (const m of moves) {
+        const snap = engine.cloneState();
+        engine.applyMoveRaw(m);
+        const ev = alphaBeta(engine, depth - 1, alpha, beta, false);
+        engine.restoreState(snap);
+        if (ev > maxEval) maxEval = ev;
+        if (ev > alpha) alpha = ev;
+        if (beta <= alpha) break;
+      }
+      return maxEval;
+    } else {
+      let minEval = Infinity;
+      for (const m of moves) {
+        const snap = engine.cloneState();
+        engine.applyMoveRaw(m);
+        const ev = alphaBeta(engine, depth - 1, alpha, beta, true);
+        engine.restoreState(snap);
+        if (ev < minEval) minEval = ev;
+        if (ev < beta) beta = ev;
+        if (beta <= alpha) break;
+      }
+      return minEval;
+    }
+  }
+
+  function findBestMove(engine, depth = 2, noise = 0, historyUCI = []) {
+    const legal = engine.generateLegalMoves(engine.turn);
+    if (legal.length === 0) return { bestMove: null, scoreCp: 0 };
+
+    // Opening book check for standard chess
+    if (engine.variant === 'standard' && noise < 150 && historyUCI.length < 8) {
+      const key = historyUCI.join(' ');
+      const bookChoices = BOOK[key];
+      if (bookChoices && bookChoices.length > 0) {
+        const pick = bookChoices[Math.floor(Math.random() * bookChoices.length)];
+        const found = legal.find(m => engine.moveToUCI(m) === pick);
+        if (found) return { bestMove: found, scoreCp: evaluate(engine), fromBook: true };
+      }
+    }
+
+    const maximizing = engine.turn === 'w';
+    const ordered = orderMoves(engine, [...legal]);
+    let scored = [];
+
+    for (const m of ordered) {
+      const snap = engine.cloneState();
+      engine.applyMoveRaw(m);
+      let ev = alphaBeta(engine, Math.max(0, depth - 1), -Infinity, Infinity, !maximizing);
+      engine.restoreState(snap);
+      const noisyEv = noise > 0 ? ev + (Math.random() * 2 - 1) * noise : ev;
+      scored.push({ move: m, ev, noisyEv });
+    }
+
+    scored.sort((a, b) => maximizing ? (b.noisyEv - a.noisyEv) : (a.noisyEv - b.noisyEv));
+    const best = scored[0];
+    return {
+      bestMove: best.move,
+      scoreCp: best.ev,
+      topMoves: scored.slice(0, 3)
+    };
+  }
+
+  function quickEval(engine, depth = 2) {
+    const maximizing = engine.turn === 'w';
+    return alphaBeta(engine, depth, -Infinity, Infinity, maximizing);
+  }
+
+  return { evaluate, findBestMove, quickEval };
+})();
+
+// ============================================================================
+// 6. PROFILE, ACHIEVEMENTS, DAILY QUESTS & PERSISTENCE
+// ============================================================================
+const Profile = (() => {
+  const AVATARS = ['🦁', '🦅', '🐺', '🦊', '🐉', '👑', '⚔️', '🧠', '🦉', '🐯', '♟️', '🚀'];
+  const KEY = 'shohmot_pro_profile_v1';
+
+  let data = {
+    name: 'Grossmeyster',
+    avatar: '🦁',
+    elo: 1200,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    winStreak: 0,
+    puzzlesSolved: 0,
+    rushBest: 0,
+    botsBeaten: [],
+    achievements: [],
+    theme: 'green',
+    pieceSet: 'neo',
+    darkMode: true,
+    questDate: '',
+    quests: [
+      { id: 'q_play', title: "3 ta partiya o'ynang", goal: 3, prog: 0, reward: "+30 XP" },
+      { id: 'q_puz', title: "5 ta taktika masalasi yeching", goal: 5, prog: 0, reward: "+40 XP" },
+      { id: 'q_win', title: "1 ta o'yinda g'alaba qozoning", goal: 1, prog: 0, reward: "+25 XP" }
+    ]
+  };
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        data = { ...data, ...parsed };
+      }
+    } catch (e) {}
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.questDate !== today) {
+      data.questDate = today;
+      data.quests.forEach(q => q.prog = 0);
+      save();
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function getTitle(elo) {
+    if (elo >= 2400) return 'Grossmeyster (GM)';
+    if (elo >= 2100) return 'Xalqaro Usta (IM)';
+    if (elo >= 1800) return 'FIDE Ustasi (FM)';
+    if (elo >= 1500) return 'Klub Ustasi (CM)';
+    if (elo >= 1300) return 'Havaskor';
+    return 'Novis';
+  }
+
+  function unlockAchievement(id) {
+    if (data.achievements.includes(id)) return;
+    const ach = ACHIEVEMENTS.find(a => a.id === id);
+    if (!ach) return;
+    data.achievements.push(id);
+    save();
+    UI.toast(`🏆 Kubok ochildi: ${ach.icon} ${ach.name}!`);
+    render();
+  }
+
+  function advanceQuest(id, amt = 1) {
+    const q = data.quests.find(x => x.id === id);
+    if (q && q.prog < q.goal) {
+      q.prog = Math.min(q.goal, q.prog + amt);
+      save();
+      render();
+    }
+  }
+
+  function recordGameResult(result, oppElo, botId, variant, tcStr, matePiece = null) {
+    advanceQuest('q_play', 1);
+    if (result === 'win') {
+      data.wins++;
+      data.winStreak++;
+      advanceQuest('q_win', 1);
+      const expected = 1 / (1 + Math.pow(10, (oppElo - data.elo) / 400));
+      data.elo = Math.max(200, Math.round(data.elo + 28 * (1 - expected)));
+
+      unlockAchievement('first_win');
+      if (data.winStreak >= 3) unlockAchievement('win_streak3');
+      if (botId && !data.botsBeaten.includes(botId)) {
+        data.botsBeaten.push(botId);
+        if (data.botsBeaten.length >= 5) unlockAchievement('bot_5');
+      }
+      if (oppElo >= 1550) unlockAchievement('bot_1500');
+      if (oppElo >= 2550) unlockAchievement('bot_2500');
+      if (oppElo >= 3000) unlockAchievement('bot_3000');
+      if (variant === 'chess960') unlockAchievement('var_960');
+      if (variant === 'koth') unlockAchievement('var_koth');
+      if (variant === 'threecheck') unlockAchievement('var_3chk');
+      if (variant === 'blitz10') unlockAchievement('var_b10');
+      if (tcStr && tcStr.startsWith('60|')) unlockAchievement('bullet_win');
+      if (matePiece === 'n') unlockAchievement('mate_knight');
+      if (matePiece === 'b') unlockAchievement('mate_bishop');
+      if (matePiece === 'p') unlockAchievement('mate_pawn');
+    } else if (result === 'loss') {
+      data.losses++;
+      data.winStreak = 0;
+      const expected = 1 / (1 + Math.pow(10, (oppElo - data.elo) / 400));
+      data.elo = Math.max(200, Math.round(data.elo + 24 * (0 - expected)));
+    } else {
+      data.draws++;
+      data.winStreak = 0;
+    }
+    if (data.wins + data.losses + data.draws >= 10) unlockAchievement('games_10');
+    save();
+    render();
+  }
+
+  function recordPuzzleSolved() {
+    data.puzzlesSolved++;
+    advanceQuest('q_puz', 1);
+    unlockAchievement('puz_1');
+    if (data.puzzlesSolved >= 10) unlockAchievement('puz_10');
+    if (data.puzzlesSolved >= 25) unlockAchievement('puz_25');
+    save();
+    render();
+  }
+
+  function render() {
+    const nameInp = document.getElementById('profNameInput');
+    if (nameInp) nameInp.value = data.name;
+    const avDisp = document.getElementById('profAvatarDisplay');
+    if (avDisp) avDisp.textContent = data.avatar;
+    const botAv = document.getElementById('botAvatar');
+    if (botAv && Game.getPlayerColor() === 'w') botAv.textContent = data.avatar;
+    const tDisp = document.getElementById('profTitleDisplay');
+    if (tDisp) tDisp.textContent = `Unvon: ${getTitle(data.elo)}`;
+    const sElo = document.getElementById('statElo');
+    if (sElo) sElo.textContent = data.elo;
+    const sWld = document.getElementById('statWLD');
+    if (sWld) sWld.textContent = `${data.wins} / ${data.losses} / ${data.draws}`;
+    const sPuz = document.getElementById('statPuzzles');
+    if (sPuz) sPuz.textContent = data.puzzlesSolved;
+    const rushBest = document.getElementById('rushBestTag');
+    if (rushBest) rushBest.textContent = `Rekord: ${data.rushBest}`;
+
+    // Stats bar SVG
+    const total = Math.max(1, data.wins + data.losses + data.draws);
+    const wW = (data.wins / total) * 300;
+    const dW = (data.draws / total) * 300;
+    const lW = (data.losses / total) * 300;
+    const barSvg = document.getElementById('statsBarSvg');
+    if (barSvg) {
+      barSvg.innerHTML = data.wins + data.losses + data.draws === 0
+        ? `<rect x="0" y="0" width="300" height="24" fill="#3c3a36"/>`
+        : `<rect x="0" y="0" width="${wW}" height="24" fill="#81b64c"/>
+           <rect x="${wW}" y="0" width="${dW}" height="24" fill="#9e9c98"/>
+           <rect x="${wW + dW}" y="0" width="${lW}" height="24" fill="#e04f4f"/>`;
+    }
+
+    // Quests
+    const qList = document.getElementById('questsList');
+    if (qList) {
+      qList.innerHTML = data.quests.map(q => {
+        const pct = Math.round((q.prog / q.goal) * 100);
+        return `<div style="background:var(--bg-card);padding:8px;border-radius:7px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px;">
+            <span>${q.title}</span><span style="color:var(--accent);">${q.prog}/${q.goal} (${q.reward})</span>
+          </div>
+          <div style="height:6px;background:var(--bg-panel);border-radius:3px;overflow:hidden;">
+            <div style="height:100%;width:${pct}%;background:var(--accent);transition:0.3s;"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // Achievements
+    const achTag = document.getElementById('achCountTag');
+    if (achTag) achTag.textContent = `${data.achievements.length}/${ACHIEVEMENTS.length}`;
+    const achGrid = document.getElementById('achievementsGrid');
+    if (achGrid) {
+      achGrid.innerHTML = ACHIEVEMENTS.map(a => {
+        const unl = data.achievements.includes(a.id);
+        return `<div class="ach-card ${unl ? 'unlocked' : ''}">
+          <div class="ach-icon">${a.icon}</div>
+          <div>
+            <div style="font-size:11.5px;font-weight:800;">${a.name}</div>
+            <div style="font-size:10px;color:var(--text-muted);">${a.desc}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  function cycleAvatar() {
+    const idx = (AVATARS.indexOf(data.avatar) + 1) % AVATARS.length;
+    data.avatar = AVATARS[idx];
+    save();
+    render();
+    Game.updatePlayerBars();
+  }
+
+  function saveName() {
+    const v = document.getElementById('profNameInput').value.trim();
+    if (v) {
+      data.name = v;
+      save();
+      Game.updatePlayerBars();
+    }
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'shohmot_pro_profil.json';
+    a.click();
+    UI.toast('Profil JSON fayli yuklab olindi!');
+  }
+
+  function importJSON(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        data = { ...data, ...imported };
+        save();
+        UI.applyTheme(data.theme);
+        UI.applyPieceSet(data.pieceSet);
+        render();
+        UI.toast('Ma\'lumotlar muvaffaqiyatli tiklandi!');
+      } catch (err) {
+        UI.toast('Noto\'g\'ri JSON fayl!');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  return {
+    load, save, render, getData: () => data, getTitle,
+    unlockAchievement, recordGameResult, recordPuzzleSolved,
+    cycleAvatar, saveName, exportJSON, importJSON
+  };
+})();
+
+// ============================================================================
+// 7. ONLINE ROOM SYNC (BroadcastChannel + Firebase Realtime REST Hook)
+// ============================================================================
+const Online = (() => {
+  let roomId = null;
+  let channel = null;
+  let firebaseUrl = localStorage.getItem('shohmot_fb_url') || '';
+  let pollTimer = null;
+  let lastSeq = 0;
+
+  function init() {
+    const fbInput = document.getElementById('firebaseDbUrl');
+    if (fbInput && firebaseUrl) fbInput.value = firebaseUrl;
+    const params = new URLSearchParams(window.location.search);
+    const r = params.get('room');
+    if (r) {
+      document.getElementById('roomIdInput').value = r;
+      joinRoom(r);
+    }
+  }
+
+  function saveFirebaseUrl() {
+    firebaseUrl = document.getElementById('firebaseDbUrl').value.trim().replace(/\/+$/, '');
+    localStorage.setItem('shohmot_fb_url', firebaseUrl);
+    UI.toast(firebaseUrl ? 'Firebase manzili saqlandi!' : 'Firebase manzili tozalandi.');
+  }
+
+  function createRoom() {
+    const code = 'SHOH-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+    document.getElementById('roomIdInput').value = code;
+    joinRoom(code, true);
+  }
+
+  function joinRoom(customId = null, isHost = false) {
+    const code = (customId || document.getElementById('roomIdInput').value).trim().toUpperCase();
+    if (!code) { UI.toast('Xona kodini kiriting!'); return; }
+    roomId = code;
+    lastSeq = 0;
+    if (channel) channel.close();
+    if (pollTimer) clearInterval(pollTimer);
+
+    if ('BroadcastChannel' in window) {
+      channel = new BroadcastChannel('shohmot_room_' + roomId);
+      channel.onmessage = ev => handleMessage(ev.data);
+    }
+
+    if (firebaseUrl) {
+      pollTimer = setInterval(pollFirebase, 1500);
+    }
+
+    document.getElementById('selGameMode').value = 'online';
+    UI.onModeChange();
+    const statusEl = document.getElementById('onlineStatus');
+    if (statusEl) statusEl.textContent = `Holat: Xona #${roomId} ga ulandi (${isHost ? 'Oq' : 'Qora'})`;
+    Profile.unlockAchievement('online_room');
+    UI.toast(`Onlayn xona: ${roomId}`);
+
+    if (isHost) {
+      document.getElementById('selPlayerColor').value = 'w';
+      Game.startNewGame();
+      sendPayload({ type: 'init', fen: Game.getEngine().getFEN(), variant: Game.getEngine().variant, seq: Date.now() });
+    } else {
+      document.getElementById('selPlayerColor').value = 'b';
+      Game.startNewGame();
+    }
+  }
+
+  function sendPayload(payload) {
+    if (!roomId) return;
+    payload.sender = Profile.getData().name;
+    payload.seq = payload.seq || Date.now();
+    lastSeq = payload.seq;
+    if (channel) channel.postMessage(payload);
+    if (firebaseUrl) {
+      fetch(`${firebaseUrl}/rooms/${roomId}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    }
+  }
+
+  function pollFirebase() {
+    if (!firebaseUrl || !roomId) return;
+    fetch(`${firebaseUrl}/rooms/${roomId}.json`)
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.seq && data.seq > lastSeq && data.sender !== Profile.getData().name) {
+          handleMessage(data);
+        }
+      }).catch(() => {});
+  }
+
+  function handleMessage(data) {
+    if (!data || data.seq <= lastSeq) return;
+    lastSeq = data.seq;
+    if (data.type === 'move') {
+      Game.receiveOnlineMove(data.uci);
+    } else if (data.type === 'chat') {
+      UI.appendChat(data.sender || 'Raqib', data.text, 'bot');
+    } else if (data.type === 'emoji') {
+      UI.showFloatingEmoji(data.emoji);
+    } else if (data.type === 'resign') {
+      Game.endGame(Game.getPlayerColor(), 'Raqib taslim bo\'ldi!');
+    } else if (data.type === 'init' && data.fen) {
+      Game.loadCustomPosition(data.fen, data.variant || 'standard', false);
+    }
+  }
+
+  function copyInvite() {
+    const code = roomId || document.getElementById('roomIdInput').value.trim();
+    if (!code) { UI.toast('Avval xona yarating!'); return; }
+    const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(code)}`;
+    navigator.clipboard?.writeText(url).then(() => UI.toast('Taklif havolasi nusxalandi!')).catch(() => UI.toast(url));
+  }
+
+  return { init, createRoom, joinRoom, sendPayload, copyInvite, saveFirebaseUrl, getRoomId: () => roomId };
+})();
+
+// ============================================================================
+// 8. PUZZLES & PUZZLE RUSH MODULE
+// ============================================================================
+const Puzzles = (() => {
+  let activePuzzle = null;
+  let stepIdx = 0;
+  let rushActive = false;
+  let rushTime = 180;
+  let rushScore = 0;
+  let rushStrikes = 0;
+  let rushTimerInt = null;
+
+  function renderList() {
+    const filter = document.getElementById('puzzleFilter')?.value || 'all';
+    const listEl = document.getElementById('puzzlesList');
+    if (!listEl) return;
+    const filtered = PUZZLES.filter(p => filter === 'all' || p.theme === filter);
+    listEl.innerHTML = filtered.map(p => `
+      <div class="item-row ${activePuzzle?.id === p.id ? 'active' : ''}" onclick="Puzzles.load(${p.id})">
+        <div>
+          <div style="font-weight:700;font-size:12.5px;">#${p.id}. ${p.title}</div>
+          <div style="font-size:10.5px;color:var(--text-muted);">${p.theme}</div>
+        </div>
+        <span class="pill-tag">${p.elo}</span>
+      </div>
+    `).join('');
+  }
+
+  function load(id) {
+    const p = PUZZLES.find(x => x.id === id) || PUZZLES[0];
+    activePuzzle = p;
+    stepIdx = 0;
+    Game.setInteractiveMode('puzzle');
+    Game.loadCustomPosition(p.fen, 'standard', false);
+    const pSide = Game.getEngine().turn;
+    UI.setFlipped(pSide === 'b');
+    document.getElementById('puzzleTitle').textContent = `Masala #${p.id}: ${p.title}`;
+    document.getElementById('puzzleRating').textContent = `Elo ${p.elo}`;
+    document.getElementById('puzzleDesc').textContent = `${pSide === 'w' ? 'Oqlar' : 'Qoralar'} yuradi — eng kuchli davomni toping!`;
+    renderList();
+  }
+
+  function handleUserMove(uci) {
+    if (!activePuzzle) return false;
+    const expected = activePuzzle.moves[stepIdx];
+    const cleanUci = uci.slice(0, expected.length);
+    if (cleanUci === expected) {
+      stepIdx++;
+      if (stepIdx >= activePuzzle.moves.length) {
+        AudioEngine.playSound('win');
+        Profile.recordPuzzleSolved();
+        UI.toast('✅ Ajoyib! Masala yechildi!');
+        if (rushActive) {
+          rushScore++;
+          document.getElementById('rushScore').textContent = rushScore;
+          if (rushScore >= 5) Profile.unlockAchievement('rush_5');
+          if (rushScore >= 12) Profile.unlockAchievement('rush_12');
+          setTimeout(() => next(), 450);
+        }
+      } else {
+        // Opponent forced/best reply
+        setTimeout(() => {
+          const eng = Game.getEngine();
+          const status = eng.getGameStatus();
+          if (status.over) return;
+          const nextExp = activePuzzle.moves[stepIdx];
+          let oppRes = eng.makeMoveFromUCI(nextExp);
+          if (oppRes) {
+            stepIdx++;
+          } else {
+            // Moves array contains only solver's moves; AI plays forced/best defense
+            const ai = SearchAI.findBestMove(eng, 2, 0, []);
+            if (ai.bestMove) oppRes = eng.makeMove(ai.bestMove);
+          }
+          if (oppRes) {
+            Game.pushNodeAfterMove(oppRes);
+            UI.renderBoard();
+          }
+        }, 280);
+      }
+      return true;
+    } else {
+      AudioEngine.playSound('illegal');
+      UI.toast('❌ Noto\'g\'ri yurish! Qayta urinib ko\'ring.');
+      if (rushActive) {
+        rushStrikes++;
+        document.getElementById('rushStrikes').textContent = `${rushStrikes}/3`;
+        if (rushStrikes >= 3) endRush();
+        else setTimeout(() => retry(), 350);
+      } else {
+        setTimeout(() => retry(), 350);
+      }
+      return false;
+    }
+  }
+
+  function hint() {
+    if (!activePuzzle) return;
+    const exp = activePuzzle.moves[stepIdx];
+    if (exp) {
+      UI.drawArrow(exp.slice(0, 2), exp.slice(2, 4), 'Green');
+    }
+    UI.toast(`💡 ${activePuzzle.hint}`);
+  }
+
+  function retry() {
+    if (activePuzzle) load(activePuzzle.id);
+  }
+
+  function next() {
+    const curIdx = activePuzzle ? PUZZLES.findIndex(x => x.id === activePuzzle.id) : -1;
+    const nextPuz = rushActive
+      ? PUZZLES[Math.floor(Math.random() * PUZZLES.length)]
+      : PUZZLES[(curIdx + 1) % PUZZLES.length];
+    load(nextPuz.id);
+  }
+
+  function startRush() {
+    if (rushActive) { endRush(); return; }
+    rushActive = true;
+    rushTime = 180;
+    rushScore = 0;
+    rushStrikes = 0;
+    document.getElementById('rushScore').textContent = '0';
+    document.getElementById('rushStrikes').textContent = '0/3';
+    document.getElementById('btnStartRush').textContent = '⏹ TO\'XTATISH';
+    load(PUZZLES[Math.floor(Math.random() * 20)].id);
+    rushTimerInt = setInterval(() => {
+      rushTime--;
+      const m = String(Math.floor(rushTime / 60)).padStart(2, '0');
+      const s = String(rushTime % 60).padStart(2, '0');
+      document.getElementById('rushTimer').textContent = `${m}:${s}`;
+      if (rushTime <= 0) endRush();
+    }, 1000);
+  }
+
+  function endRush() {
+    rushActive = false;
+    clearInterval(rushTimerInt);
+    document.getElementById('btnStartRush').textContent = '🔥 PUZZLE RUSH BOSHLASH';
+    const d = Profile.getData();
+    if (rushScore > d.rushBest) {
+      d.rushBest = rushScore;
+      Profile.save();
+      Profile.render();
+    }
+    UI.toast(`⚡ Puzzle Rush yakunlandi! Natija: ${rushScore}`);
+  }
+
+  return { renderList, load, handleUserMove, hint, retry, next, startRush, isRush: () => rushActive };
+})();
+
+// ============================================================================
+// 9. OPENINGS ENCYCLOPEDIA & MEMORIZE PRACTICE MODULE
+// ============================================================================
+const Openings = (() => {
+  let activeOpening = null;
+  let currentStep = 0;
+  let practiceMode = false;
+  let practiceSide = 'w';
+
+  function renderList() {
+    const q = (document.getElementById('openingSearch')?.value || '').toLowerCase();
+    const listEl = document.getElementById('openingsList');
+    if (!listEl) return;
+    const filtered = OPENINGS.filter(o => o.name.toLowerCase().includes(q) || o.eco.toLowerCase().includes(q));
+    listEl.innerHTML = filtered.map((o, idx) => `
+      <div class="item-row ${activeOpening?.name === o.name ? 'active' : ''}" onclick="Openings.select('${o.eco}', '${o.name.replace(/'/g, "\\'")}')">
+        <div>
+          <div style="font-weight:700;font-size:12.5px;">${o.name}</div>
+          <div style="font-size:10.5px;color:var(--text-muted);">${o.moves.join(' ')}</div>
+        </div>
+        <span class="pill-tag">${o.eco}</span>
+      </div>
+    `).join('');
+  }
+
+  function select(eco, name) {
+    activeOpening = OPENINGS.find(o => o.eco === eco && o.name === name) || OPENINGS[0];
+    practiceMode = false;
+    currentStep = activeOpening.moves.length;
+    document.getElementById('openingNameTitle').textContent = activeOpening.name;
+    document.getElementById('openingEcoTag').textContent = activeOpening.eco;
+    document.getElementById('openingDescText').textContent = activeOpening.desc;
+    applySteps(currentStep);
+    renderList();
+  }
+
+  function applySteps(count) {
+    Game.setInteractiveMode('opening');
+    Game.loadCustomPosition(ChessEngine.START_FEN, 'standard', false);
+    const eng = Game.getEngine();
+    for (let i = 0; i < count && i < activeOpening.moves.length; i++) {
+      const res = eng.makeMoveFromSAN(activeOpening.moves[i]);
+      if (res) Game.pushNodeAfterMove(res);
+    }
+    UI.renderBoard();
+    UI.renderMoveTree();
+  }
+
+  function step(dir) {
+    if (!activeOpening) { select(OPENINGS[0].eco, OPENINGS[0].name); return; }
+    practiceMode = false;
+    currentStep = Math.max(0, Math.min(activeOpening.moves.length, currentStep + dir));
+    applySteps(currentStep);
+  }
+
+  function startPractice() {
+    if (!activeOpening) select(OPENINGS[0].eco, OPENINGS[0].name);
+    practiceMode = true;
+    currentStep = 0;
+    practiceSide = activeOpening.moves.length % 2 === 0 ? 'b' : 'w';
+    Game.setInteractiveMode('opening');
+    Game.loadCustomPosition(ChessEngine.START_FEN, 'standard', false);
+    UI.setFlipped(practiceSide === 'b');
+    UI.toast(`🎯 "${activeOpening.name}" yodlash rejimi (${practiceSide === 'w' ? 'Oq' : 'Qora'})!`);
+    if (practiceSide === 'b') setTimeout(autoPlayBookOpponent, 350);
+  }
+
+  function autoPlayBookOpponent() {
+    if (!practiceMode || !activeOpening || currentStep >= activeOpening.moves.length) return;
+    const eng = Game.getEngine();
+    const res = eng.makeMoveFromSAN(activeOpening.moves[currentStep]);
+    if (res) {
+      currentStep++;
+      Game.pushNodeAfterMove(res);
+      AudioEngine.playSound('move');
+      UI.renderBoard();
+      UI.renderMoveTree();
+    }
+    if (currentStep >= activeOpening.moves.length) {
+      Profile.unlockAchievement('opening_study');
+      UI.toast('🎉 Debyut muvaffaqiyatli yodlandi!');
+      practiceMode = false;
+    }
+  }
+
+  function handleUserMove(san) {
+    if (!practiceMode || !activeOpening) return false;
+    const expected = activeOpening.moves[currentStep];
+    if (san.replace(/[+#]/g, '') === expected.replace(/[+#]/g, '')) {
+      currentStep++;
+      if (currentStep >= activeOpening.moves.length) {
+        Profile.unlockAchievement('opening_study');
+        UI.toast('🎉 Debyut mukammal bajarildi!');
+        practiceMode = false;
+      } else {
+        setTimeout(autoPlayBookOpponent, 320);
+      }
+      return true;
+    } else {
+      AudioEngine.playSound('illegal');
+      UI.toast(`❌ Nazariya bo'yicha to'g'ri yurish: ${expected}`);
+      setTimeout(() => applyStepsForPractice(), 350);
+      return false;
+    }
+  }
+
+  function applyStepsForPractice() {
+    const temp = practiceMode;
+    applySteps(currentStep);
+    practiceMode = temp;
+  }
+
+  return { renderList, select, step, startPractice, handleUserMove, isPracticing: () => practiceMode };
+})();
+
+// ============================================================================
+// 10. GAME REVIEW, ACCURACY, EVAL GRAPH, FEN & PGN MODULE
+// ============================================================================
+const Review = (() => {
+  function classifyLoss(cpLoss) {
+    if (cpLoss <= 0) return { label: '!!', name: 'Brilliant', cls: 'mv-brilliant' };
+    if (cpLoss <= 12) return { label: 'Best', name: 'Eng yaxshi', cls: 'mv-best' };
+    if (cpLoss <= 35) return { label: '!', name: 'Yaxshi', cls: 'mv-best' };
+    if (cpLoss <= 95) return { label: '?!', name: 'Noaniqlik', cls: 'mv-inaccuracy' };
+    if (cpLoss <= 220) return { label: '?', name: 'Xato', cls: 'mv-mistake' };
+    return { label: '??', name: 'Qo\'pol xato', cls: 'mv-blunder' };
+  }
+
+  function analyzeFullGame() {
+    const line = Game.getMainLineNodes();
+    if (line.length <= 1) {
+      UI.toast('Tahlil qilish uchun kamida 1 ta yurish bo\'lishi kerak!');
+      return;
+    }
+    Profile.unlockAchievement('review_run');
+    const tempEng = new ChessEngine(line[0].fen, Game.getEngine().variant);
+    let evals = [0];
+    let wAccSum = 0, wCnt = 0, bAccSum = 0, bCnt = 0;
+    const counts = { Brilliant: 0, 'Eng yaxshi': 0, Yaxshi: 0, Noaniqlik: 0, Xato: 0, "Qo'pol xato": 0 };
+
+    let prevEval = SearchAI.quickEval(tempEng, 2);
+    for (let i = 1; i < line.length; i++) {
+      const node = line[i];
+      const movedColor = tempEng.turn;
+      tempEng.loadFEN(node.fen);
+      const afterEval = SearchAI.quickEval(tempEng, 2);
+      const cpLoss = movedColor === 'w' ? Math.max(0, prevEval - afterEval) : Math.max(0, afterEval - prevEval);
+
+      // Detect sacrifice/brilliant
+      let cls = classifyLoss(cpLoss);
+      if (cpLoss <= 5 && node.moveSAN && node.moveSAN.includes('x') && Math.abs(afterEval) > 150) {
+        cls = { label: '!!', name: 'Brilliant', cls: 'mv-brilliant' };
+      }
+      node.classification = cls;
+      node.evalScore = afterEval;
+      evals.push(afterEval);
+      counts[cls.name] = (counts[cls.name] || 0) + 1;
+
+      const moveAcc = Math.max(5, Math.min(100, 100 - cpLoss * 0.25));
+      if (movedColor === 'w') { wAccSum += moveAcc; wCnt++; }
+      else { bAccSum += moveAcc; bCnt++; }
+      prevEval = afterEval;
+    }
+
+    const accW = wCnt ? Math.round(wAccSum / wCnt) : 100;
+    const accB = bCnt ? Math.round(bAccSum / bCnt) : 100;
+    document.getElementById('accWhite').textContent = accW + '%';
+    document.getElementById('accBlack').textContent = accB + '%';
+    document.getElementById('reviewSummary').style.display = 'block';
+
+    // Draw Eval Graph SVG
+    const svg = document.getElementById('evalGraphSvg');
+    const w = 320, h = 90;
+    const pts = evals.map((ev, idx) => {
+      const x = (idx / Math.max(1, evals.length - 1)) * w;
+      const clamped = Math.max(-800, Math.min(800, ev));
+      const y = h / 2 - (clamped / 800) * (h / 2 - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const areaPts = `0,${h / 2} ${pts.join(' ')} ${w},${h / 2}`;
+    svg.innerHTML = `
+      <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="#666" stroke-dasharray="3,3" stroke-width="1"/>
+      <polygon points="${areaPts}" fill="rgba(129,182,76,0.28)"/>
+      <polyline points="${pts.join(' ')}" fill="none" stroke="#81b64c" stroke-width="2.2"/>
+    `;
+
+    document.getElementById('reviewBreakdown').innerHTML = Object.entries(counts)
+      .map(([k, v]) => `<div style="background:var(--bg-card);padding:4px 8px;border-radius:5px;display:flex;justify-content:space-between;"><span>${k}:</span><b>${v}</b></div>`)
+      .join('');
+
+    UI.renderMoveTree();
+    UI.toast('O\'yin tahlili yakunlandi!');
+  }
+
+  function loadFEN() {
+    const fen = document.getElementById('fenInputBox').value.trim();
+    if (!fen) return;
+    try {
+      Game.setInteractiveMode('play');
+      Game.loadCustomPosition(fen, 'standard', true);
+      UI.toast('FEN yuklandi!');
+    } catch (e) {
+      UI.toast('Noto\'g\'ri FEN formati!');
+    }
+  }
+
+  function exportPGN() {
+    const line = Game.getMainLineNodes();
+    let pgn = `[Event "SHOHMOT PRO Partiyasi"]\n[Date "${new Date().toISOString().slice(0,10)}"]\n\n`;
+    for (let i = 1; i < line.length; i++) {
+      if (i % 2 === 1) pgn += `${Math.ceil(i / 2)}. `;
+      pgn += line[i].moveSAN + ' ';
+    }
+    document.getElementById('pgnInputBox').value = pgn.trim();
+    navigator.clipboard?.writeText(pgn.trim()).catch(() => {});
+    UI.toast('PGN nusxalandi!');
+  }
+
+  function importPGN() {
+    const raw = document.getElementById('pgnInputBox').value.trim();
+    if (!raw) return;
+    const cleaned = raw.replace(/\[.*?\]/g, '').replace(/\{.*?\}/g, '').replace(/\d+\.+/g, '').replace(/(1-0|0-1|1\/2-1\/2|\*)/g, '').trim();
+    const tokens = cleaned.split(/\s+/).filter(Boolean);
+    Game.setInteractiveMode('play');
+    Game.loadCustomPosition(ChessEngine.START_FEN, 'standard', false);
+    const eng = Game.getEngine();
+    let loaded = 0;
+    for (const tok of tokens) {
+      const res = eng.makeMoveFromSAN(tok);
+      if (!res) break;
+      Game.pushNodeAfterMove(res);
+      loaded++;
+    }
+    UI.renderBoard();
+    UI.renderMoveTree();
+    UI.toast(`${loaded} ta yurish PGN dan yuklandi!`);
+  }
+
+  return { analyzeFullGame, loadFEN, exportPGN, importPGN };
+})();
+
+// ============================================================================
+// 11. BOARD EDITOR MODULE
+// ============================================================================
+const Editor = (() => {
+  let selectedBrush = { type: 'q', color: 'w' }; // or 'erase'
+
+  function renderPalette() {
+    const pal = document.getElementById('editorPalette');
+    if (!pal) return;
+    const setId = Profile.getData().pieceSet;
+    const items = [
+      { t: 'k', c: 'w' }, { t: 'q', c: 'w' }, { t: 'r', c: 'w' }, { t: 'b', c: 'w' }, { t: 'n', c: 'w' }, { t: 'p', c: 'w' },
+      { t: 'k', c: 'b' }, { t: 'q', c: 'b' }, { t: 'r', c: 'b' }, { t: 'b', c: 'b' }, { t: 'n', c: 'b' }, { t: 'p', c: 'b' },
+      'erase'
+    ];
+    pal.innerHTML = items.map(it => {
+      if (it === 'erase') {
+        const act = selectedBrush === 'erase' ? 'active' : '';
+        return `<button class="ed-piece-btn ${act}" style="grid-column:span 6;aspect-ratio:auto;padding:6px;font-weight:800;font-size:12px;" onclick="Editor.setBrush('erase')">🗑️ O'chirg'ich (Katakni bo'shatish)</button>`;
+      }
+      const act = selectedBrush !== 'erase' && selectedBrush.t === it.t && selectedBrush.c === it.c ? 'active' : '';
+      return `<button class="ed-piece-btn ${act}" onclick="Editor.setBrush('${it.t}','${it.c}')">${SVGAssets.renderPieceSVG(it.t, it.c, setId)}</button>`;
+    }).join('');
+  }
+
+  function setBrush(t, c = null) {
+    selectedBrush = t === 'erase' ? 'erase' : { t, c };
+    renderPalette();
+  }
+
+  function handleSquareClick(sq) {
+    const eng = Game.getEngine();
+    eng.board[sq] = selectedBrush === 'erase' ? null : { type: selectedBrush.t, color: selectedBrush.c };
+    UI.renderBoard();
+    const fenBox = document.getElementById('fenInputBox');
+    if (fenBox) fenBox.value = eng.getFEN();
+  }
+
+  function clearBoard() {
+    Game.getEngine().board.fill(null);
+    UI.renderBoard();
+  }
+
+  function resetStart() {
+    Game.loadCustomPosition(ChessEngine.START_FEN, 'standard', false);
+    UI.renderBoard();
+  }
+
+  function playFromPosition() {
+    const eng = Game.getEngine();
+    if (eng.findKing('w') < 0 || eng.findKing('b') < 0) {
+      UI.toast('⚠️ Ikkala Qirol ham taxtada bo\'lishi shart!');
+      return;
+    }
+    eng.turn = document.getElementById('edTurn').value;
+    eng.castling.wK = document.getElementById('edWK').checked;
+    eng.castling.wQ = document.getElementById('edWQ').checked;
+    eng.castling.bK = document.getElementById('edBK').checked;
+    eng.castling.bQ = document.getElementById('edBQ').checked;
+    const fen = eng.getFEN();
+    Profile.unlockAchievement('editor_play');
+    Game.setInteractiveMode('play');
+    Game.loadCustomPosition(fen, 'standard', true);
+    UI.switchTab('play');
+    UI.switchPlaySub('moves');
+    UI.toast('Tuzilgan pozitsiyadan o\'yin boshlandi!');
+  }
+
+  return { renderPalette, setBrush, handleSquareClick, clearBoard, resetStart, playFromPosition };
+})();
+
+// ============================================================================
+// 12. CORE GAME CONTROLLER, CLOCKS, MOVE TREE (TIME MACHINE) & LIVE COACH
+// ============================================================================
+const Game = (() => {
+  let engine = new ChessEngine();
+  let mode = 'ai'; // 'ai' | 'pass' | 'online'
+  let interactiveMode = 'play'; // 'play' | 'puzzle' | 'opening' | 'editor'
+  let playerColor = 'w';
+  let selectedBot = BOTS[3]; // 950 Elo default
+  let gameActive = true;
+  let aiThinking = false;
+  let premove = null;
+
+  // Time Control
+  let baseSeconds = 600, incSeconds = 0;
+  let clocks = { w: 600, b: 600 };
+  let clockInterval = null;
+
+  // Move Tree (Time Machine & Branching)
+  let treeNodes = [];
+  let currentNodeId = 0;
+
+  // Smart Flags
+  let coachEnabled = true;
+
+  function initTree(startFEN) {
+    treeNodes = [{
+      id: 0,
+      parentId: null,
+      moveSAN: null,
+      moveUCI: null,
+      fen: startFEN,
+      evalScore: 0,
+      classification: null,
+      children: [],
+      ply: 0
+    }];
+    currentNodeId = 0;
+  }
+
+  function pushNodeAfterMove(res) {
+    const parent = treeNodes[currentNodeId];
+    // Check if branch already exists
+    const existingChildId = parent.children.find(cid => treeNodes[cid].moveUCI === res.uci);
+    if (existingChildId !== undefined) {
+      currentNodeId = existingChildId;
+    } else {
+      const newId = treeNodes.length;
+      treeNodes.push({
+        id: newId,
+        parentId: currentNodeId,
+        moveSAN: res.san,
+        moveUCI: res.uci,
+        fen: engine.getFEN(),
+        evalScore: null,
+        classification: null,
+        children: [],
+        ply: parent.ply + 1
+      });
+      parent.children.push(newId);
+      currentNodeId = newId;
+    }
+  }
+
+  function getMainLineNodes() {
+    const line = [];
+    let id = 0;
+    while (id !== undefined && treeNodes[id]) {
+      line.push(treeNodes[id]);
+      id = treeNodes[id].children[0];
+    }
+    return line;
+  }
+
+  function getPathHistoryUCI(nodeId = currentNodeId) {
+    const ucis = [];
+    let cur = treeNodes[nodeId];
+    while (cur && cur.parentId !== null) {
+      if (cur.moveUCI) ucis.unshift(cur.moveUCI);
+      cur = treeNodes[cur.parentId];
+    }
+    return ucis;
+  }
+
+  function jumpToNode(nodeId) {
+    const node = treeNodes[nodeId];
+    if (!node) return;
+    currentNodeId = nodeId;
+    engine.loadFEN(node.fen);
+    premove = null;
+    UI.clearArrows();
+    UI.renderBoard();
+    UI.renderMoveTree();
+    updateEvalBar();
+    updatePlayerBars();
+  }
+
+  function startNewGame() {
+    interactiveMode = 'play';
+    mode = document.getElementById('selGameMode').value;
+    const variant = document.getElementById('selVariant').value;
+    const tcVal = document.getElementById('selTimeControl').value;
+    const [bSec, iSec] = tcVal.split('|').map(Number);
+    baseSeconds = variant === 'blitz10' ? 10 : bSec;
+    incSeconds = variant === 'blitz10' ? 0 : iSec;
+    clocks = { w: baseSeconds, b: baseSeconds };
+
+    const colPref = document.getElementById('selPlayerColor').value;
+    playerColor = colPref === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : colPref;
+
+    engine.reset(null, variant);
+    initTree(engine.getFEN());
+    gameActive = true;
+    aiThinking = false;
+    premove = null;
+    UI.clearArrows();
+    UI.setFlipped(mode !== 'pass' && playerColor === 'b');
+    document.getElementById('variantBadge').textContent = document.getElementById('selVariant').selectedOptions[0].textContent;
+
+    startClockLoop();
+    updatePlayerBars();
+    UI.renderBoard();
+    UI.renderMoveTree();
+    updateEvalBar();
+    UI.switchPlaySub('moves');
+
+    if (mode === 'ai') {
+      UI.appendChat(selectedBot.name, selectedBot.chats.start, 'bot');
+      if (playerColor === 'b') triggerAI();
+    }
+  }
+
+  function loadCustomPosition(fen, variant = 'standard', startClock = false) {
+    engine.reset(fen, variant);
+    initTree(engine.getFEN());
+    gameActive = true;
+    aiThinking = false;
+    premove = null;
+    UI.clearArrows();
+    if (!startClock) clearInterval(clockInterval);
+    else startClockLoop();
+    updatePlayerBars();
+    UI.renderBoard();
+    UI.renderMoveTree();
+    updateEvalBar();
+  }
+
+  function startClockLoop() {
+    clearInterval(clockInterval);
+    if (baseSeconds === 0) { updateClockDisplays(); return; }
+    clockInterval = setInterval(() => {
+      if (!gameActive || interactiveMode !== 'play') return;
+      clocks[engine.turn]--;
+      updateClockDisplays();
+      if (clocks[engine.turn] <= 0) {
+        const winner = engine.turn === 'w' ? 'b' : 'w';
+        endGame(winner, "Vaqt tugadi!");
+      }
+    }, 1000);
+    updateClockDisplays();
+  }
+
+  function formatTime(sec) {
+    if (baseSeconds === 0) return '♾️';
+    sec = Math.max(0, sec);
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function updateClockDisplays() {
+    const topIsWhite = UI.isFlipped();
+    const topColor = topIsWhite ? 'w' : 'b';
+    const botColor = topIsWhite ? 'b' : 'w';
+    const topEl = document.getElementById('topClock');
+    const botEl = document.getElementById('botClock');
+    topEl.textContent = formatTime(clocks[topColor]);
+    botEl.textContent = formatTime(clocks[botColor]);
+
+    topEl.className = 'player-clock' + (gameActive && engine.turn === topColor ? (clocks[topColor] <= 10 && baseSeconds > 0 ? ' low-time' : ' active-turn') : '');
+    botEl.className = 'player-clock' + (gameActive && engine.turn === botColor ? (clocks[botColor] <= 10 && baseSeconds > 0 ? ' low-time' : ' active-turn') : '');
+  }
+
+  function updatePlayerBars() {
+    const pData = Profile.getData();
+    const topIsWhite = UI.isFlipped();
+    const topC = topIsWhite ? 'w' : 'b';
+    const botC = topIsWhite ? 'b' : 'w';
+
+    const setSide = (prefix, col) => {
+      const nameEl = document.getElementById(prefix + 'Name');
+      const badgeEl = document.getElementById(prefix + 'Badge');
+      const avEl = document.getElementById(prefix + 'Avatar');
+      const chkEl = document.getElementById(prefix + 'ChecksTag');
+      if (mode === 'ai') {
+        const isUser = col === playerColor;
+        nameEl.textContent = isUser ? pData.name : selectedBot.name;
+        badgeEl.textContent = `Elo ${isUser ? pData.elo : selectedBot.elo}`;
+        avEl.textContent = isUser ? pData.avatar : selectedBot.avatar;
+      } else if (mode === 'pass') {
+        nameEl.textContent = col === 'w' ? 'Oq Donalar (1-O\'yinchi)' : 'Qora Donalar (2-O\'yinchi)';
+        badgeEl.textContent = col === 'w' ? 'Oq' : 'Qora';
+        avEl.textContent = col === 'w' ? '♔' : '♚';
+      } else {
+        const isUser = col === playerColor;
+        nameEl.textContent = isUser ? pData.name : 'Onlayn Raqib';
+        badgeEl.textContent = isUser ? `Elo ${pData.elo}` : 'Live';
+        avEl.textContent = isUser ? pData.avatar : '🌐';
+      }
+      if (engine.variant === 'threecheck') {
+        chkEl.style.display = 'inline-block';
+        chkEl.textContent = `Shoh: ${engine.checksGiven[col]}/3`;
+      } else {
+        chkEl.style.display = 'none';
+      }
+    };
+    setSide('top', topC);
+    setSide('bot', botC);
+    renderCapturedPieces();
+    updateClockDisplays();
+  }
+
+  function renderCapturedPieces() {
+    const startCounts = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+    const vals = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+    const cur = { w: { p:0,n:0,b:0,r:0,q:0 }, b: { p:0,n:0,b:0,r:0,q:0 } };
+    let matW = 0, matB = 0;
+    for (let i = 0; i < 64; i++) {
+      const p = engine.board[i];
+      if (p && p.type !== 'k') {
+        cur[p.color][p.type]++;
+        if (p.color === 'w') matW += vals[p.type]; else matB += vals[p.type];
+      }
+    }
+    const setId = Profile.getData().pieceSet;
+    const renderFor = (elId, capturedColor, diff) => {
+      const el = document.getElementById(elId);
+      let html = '';
+      ['q','r','b','n','p'].forEach(t => {
+        const missing = Math.max(0, startCounts[t] - cur[capturedColor][t]);
+        for (let k = 0; k < missing; k++) {
+          html += `<span class="captured-mini">${SVGAssets.renderPieceSVG(t, capturedColor, setId)}</span>`;
+        }
+      });
+      if (diff > 0) html += `<span class="mat-diff">+${diff}</span>`;
+      el.innerHTML = html;
+    };
+    const topIsWhite = UI.isFlipped();
+    // Captured row under a player shows the opponent pieces they captured
+    renderFor('topCaptured', topIsWhite ? 'b' : 'w', topIsWhite ? (matW - matB) : (matB - matW));
+    renderFor('botCaptured', topIsWhite ? 'w' : 'b', topIsWhite ? (matB - matW) : (matW - matB));
+  }
+
+  function updateEvalBar() {
+    const cp = SearchAI.evaluate(engine);
+    const clamped = Math.max(-1000, Math.min(1000, cp));
+    const whitePct = 50 + (clamped / 1000) * 48;
+    const fill = document.getElementById('evalBarFill');
+    if (fill) fill.style.height = `${whitePct}%`;
+    const disp = (cp >= 0 ? '+' : '') + (cp / 100).toFixed(1);
+    document.getElementById('evalScoreBot').textContent = cp >= 0 ? disp : '';
+    document.getElementById('evalScoreTop').textContent = cp < 0 ? disp : '';
+  }
+
+  function runLiveCoach(beforeSnap, playedRes) {
+    if (!coachEnabled || interactiveMode !== 'play') return;
+    const coachEl = document.getElementById('coachMessage');
+    const boxEl = coachEl?.closest('.coach-box');
+    if (!coachEl || !boxEl) return;
+
+    const testEng = new ChessEngine(null, engine.variant);
+    testEng.restoreState(beforeSnap);
+    const movingColor = testEng.turn;
+    const bestInfo = SearchAI.findBestMove(testEng, 2, 0, []);
+    if (!bestInfo.bestMove) return;
+
+    const bestUCI = testEng.moveToUCI(bestInfo.bestMove);
+    const bestSAN = testEng.moveToSAN(bestInfo.bestMove);
+    const afterScore = SearchAI.quickEval(engine, 1);
+    const cpLoss = movingColor === 'w' ? (bestInfo.scoreCp - afterScore) : (afterScore - bestInfo.scoreCp);
+
+    boxEl.className = 'coach-box';
+    if (playedRes.uci === bestUCI || cpLoss <= 25) {
+      coachEl.innerHTML = `<strong>🎓 Murabbiy:</strong> Ajoyib yurish (<b>${playedRes.san}</b>)! Pozitsiyangiz mustahkam va reja bo'yicha ketmoqda.`;
+    } else if (cpLoss <= 110) {
+      boxEl.classList.add('warn');
+      coachEl.innerHTML = `<strong>🎓 Murabbiy (Noaniqlik):</strong> <b>${playedRes.san}</b> o'rniga <b>${bestSAN}</b> kuchliroq edi (markaz nazorati va faollik uchun).`;
+      UI.drawArrow(bestUCI.slice(0,2), bestUCI.slice(2,4), 'Green');
+    } else {
+      boxEl.classList.add('blunder');
+      coachEl.innerHTML = `<strong>🎓 Murabbiy (Diqqat — Xato!):</strong> <b>${playedRes.san}</b> yurishidan keyin material yoki himoya zaiflashdi! Yaxshi variant: <b>${bestSAN}</b> (yashil o'q).`;
+      UI.drawArrow(bestUCI.slice(0,2), bestUCI.slice(2,4), 'Green');
+      Profile.unlockAchievement('coach_use');
+    }
+  }
+
+  function executeMove(moveObj, isOnlineRemote = false) {
+    if (!gameActive && interactiveMode === 'play') return false;
+    const beforeSnap = engine.cloneState();
+    const movingColor = engine.turn;
+    const res = engine.makeMove(moveObj);
+    if (!res) {
+      AudioEngine.playSound('illegal');
+      return false;
+    }
+
+    // Track special move achievements
+    if (interactiveMode === 'play') {
+      if (res.move.ep) Profile.unlockAchievement('en_passant');
+      if (res.move.castle) Profile.unlockAchievement('castle_both');
+      if (res.move.promo === 'q') Profile.unlockAchievement('promote_queen');
+      if (res.move.promo && res.move.promo !== 'q') Profile.unlockAchievement('promote_under');
+    }
+
+    pushNodeAfterMove(res);
+    UI.clearArrows();
+
+    // Sounds & Speech
+    const isCheck = engine.inCheck(engine.turn);
+    if (res.move.promo) { AudioEngine.playSound('promote'); AudioEngine.speak('Piyoda aylandi!'); }
+    else if (res.move.castle) { AudioEngine.playSound('castle'); AudioEngine.speak('Rokirovka!'); }
+    else if (isCheck) { AudioEngine.playSound('check'); AudioEngine.speak('Shoh!'); }
+    else if (res.captured) { AudioEngine.playSound('capture'); }
+    else { AudioEngine.playSound('move'); }
+
+    // Clocks increment or Blitz 10s reset
+    if (interactiveMode === 'play' && baseSeconds > 0) {
+      if (engine.variant === 'blitz10') clocks[movingColor] = 10;
+      else clocks[movingColor] += incSeconds;
+    }
+
+    UI.renderBoard(res.move);
+    UI.renderMoveTree();
+    updateEvalBar();
+    updatePlayerBars();
+
+    const fenBox = document.getElementById('fenInputBox');
+    if (fenBox) fenBox.value = engine.getFEN();
+
+    // Mode-specific hooks
+    if (interactiveMode === 'puzzle') {
+      Puzzles.handleUserMove(res.uci);
+      return true;
+    }
+    if (interactiveMode === 'opening') {
+      Openings.handleUserMove(res.san);
+      return true;
+    }
+
+    // Check game end
+    const status = engine.getGameStatus();
+    if (status.over) {
+      const movedPiece = engine.board[res.move.to]?.type || null;
+      endGame(status.winner, status.reason, movedPiece);
+      if (mode === 'online' && !isOnlineRemote) Online.sendPayload({ type: 'move', uci: res.uci });
+      return true;
+    }
+
+    // Coach feedback for human player
+    if (mode === 'ai' && movingColor === playerColor) {
+      setTimeout(() => runLiveCoach(beforeSnap, res), 30);
+    }
+
+    if (mode === 'online' && !isOnlineRemote) {
+      Online.sendPayload({ type: 'move', uci: res.uci });
+    }
+
+    if (mode === 'pass' && document.getElementById('chkAutoFlip')?.checked) {
+      setTimeout(() => {
+        UI.setFlipped(engine.turn === 'b');
+        document.getElementById('boardGrid').classList.add('flip-anim');
+        setTimeout(() => document.getElementById('boardGrid').classList.remove('flip-anim'), 450);
+      }, 220);
+    }
+
+    // Trigger AI or execute Premove
+    if (mode === 'ai' && engine.turn !== playerColor && gameActive) {
+      triggerAI(res);
+    } else if (premove && engine.turn === playerColor) {
+      const pm = premove;
+      premove = null;
+      setTimeout(() => executeMove(pm), 80);
+    }
+    return true;
+  }
+
+  function triggerAI(lastHumanRes = null) {
+    aiThinking = true;
+    setTimeout(() => {
+      if (!gameActive) { aiThinking = false; return; }
+      const historyUCI = getPathHistoryUCI();
+      const aiRes = SearchAI.findBestMove(engine, selectedBot.depth, selectedBot.noise, historyUCI);
+      aiThinking = false;
+      if (aiRes.bestMove) {
+        const beforeCapture = engine.board[aiRes.bestMove.to];
+        executeMove(aiRes.bestMove);
+        // Bot contextual chat
+        if (gameActive) {
+          if (engine.inCheck(engine.turn) && Math.random() < 0.7) {
+            UI.appendChat(selectedBot.name, selectedBot.chats.check, 'bot');
+          } else if (beforeCapture && Math.random() < 0.45) {
+            UI.appendChat(selectedBot.name, selectedBot.chats.capture, 'bot');
+          } else if (aiRes.scoreCp > 350 && playerColor === 'w' && Math.random() < 0.3) {
+            UI.appendChat(selectedBot.name, selectedBot.chats.blunder, 'bot');
           }
         }
       }
+    }, 260);
+  }
+
+  function receiveOnlineMove(uci) {
+    if (mode !== 'online' || !gameActive) return;
+    const from = ChessEngine.algToIdx(uci.slice(0, 2));
+    const to = ChessEngine.algToIdx(uci.slice(2, 4));
+    const promo = uci.length > 4 ? uci[4] : undefined;
+    executeMove({ from, to, promo }, true);
+  }
+
+  function endGame(winner, reason, matePiece = null) {
+    gameActive = false;
+    clearInterval(clockInterval);
+    const isUserWin = (mode === 'pass') ? (winner !== 'draw') : (winner === playerColor);
+    const isDraw = winner === 'draw';
+
+    if (isDraw) {
+      AudioEngine.playSound('castle');
+      AudioEngine.speak('Durrang!');
+    } else if (isUserWin) {
+      AudioEngine.playSound('win');
+      AudioEngine.speak('Shoh va Mot! Tabriklayman!');
+    } else {
+      AudioEngine.playSound('lose');
+      AudioEngine.speak('O\'yin tugadi!');
+    }
+
+    if (mode === 'ai') {
+      const resKey = isDraw ? 'draw' : (isUserWin ? 'win' : 'loss');
+      Profile.recordGameResult(resKey, selectedBot.elo, selectedBot.id, engine.variant, document.getElementById('selTimeControl').value, matePiece);
+      UI.appendChat(selectedBot.name, isUserWin ? selectedBot.chats.lose : selectedBot.chats.win, 'bot');
+    }
+
+    document.getElementById('goIcon').textContent = isDraw ? '🤝' : (isUserWin ? '🏆' : '😔');
+    document.getElementById('goTitle').textContent = isDraw ? 'Durrang!' : (winner === 'w' ? 'Oqlar G\'olib!' : 'Qoralar G\'olib!');
+    document.getElementById('goSubtitle').textContent = reason;
+    UI.openModal('gameOverModal');
+  }
+
+  function resign() {
+    if (!gameActive || interactiveMode !== 'play') return;
+    const loser = mode === 'pass' ? engine.turn : playerColor;
+    const winner = loser === 'w' ? 'b' : 'w';
+    if (mode === 'online') Online.sendPayload({ type: 'resign' });
+    endGame(winner, "Taslim bo'lish orqali yakunlandi.");
+  }
+
+  function claimDraw() {
+    if (!gameActive) return;
+    const status = engine.getGameStatus();
+    if (status.over && status.winner === 'draw') {
+      endGame('draw', status.reason);
+    } else if (mode === 'ai') {
+      const ev = SearchAI.evaluate(engine);
+      if (Math.abs(ev) < 40 && engine.fullmove > 20) endGame('draw', "Bot durrang taklifini qabul qildi.");
+      else UI.toast("Bot durrangga rozi emas!");
+    } else {
+      endGame('draw', "O'zaro kelishuv bilan durrang.");
+    }
+  }
+
+  function suggestBestMove() {
+    const info = SearchAI.findBestMove(engine, 3, 0, getPathHistoryUCI());
+    if (info.bestMove) {
+      const uci = engine.moveToUCI(info.bestMove);
+      UI.drawArrow(uci.slice(0,2), uci.slice(2,4), 'Green');
+      UI.toast(`💡 Tavsiya: ${engine.moveToSAN(info.bestMove)}`);
+      Profile.unlockAchievement('coach_use');
+    }
+  }
+
+  return {
+    startNewGame, loadCustomPosition, executeMove, receiveOnlineMove, endGame, resign, claimDraw, suggestBestMove,
+    pushNodeAfterMove, jumpToNode, getMainLineNodes, updatePlayerBars,
+    getEngine: () => engine,
+    getMode: () => mode,
+    getInteractiveMode: () => interactiveMode,
+    setInteractiveMode: m => { interactiveMode = m; },
+    getPlayerColor: () => playerColor,
+    isGameActive: () => gameActive,
+    isAIThinking: () => aiThinking,
+    selectBot: id => { selectedBot = BOTS.find(b => b.id === id) || BOTS[0]; },
+    getSelectedBot: () => selectedBot,
+    setPremove: pm => { premove = pm; },
+    getPremove: () => premove,
+    getTree: () => ({ nodes: treeNodes, currentId: currentNodeId }),
+    toggleCoach: () => { coachEnabled = !coachEnabled; return coachEnabled; }
+  };
+})();
+
+// ============================================================================
+// 13. UI CONTROLLER (BOARD RENDERING, DRAG & DROP, ARROWS, HEATMAP, 3D, ZEN)
+// ============================================================================
+const UI = (() => {
+  let flipped = false;
+  let selectedSq = -1;
+  let legalForSelected = [];
+  let heatmapOn = false;
+  let arrows = []; // { fromAlg, toAlg, color }
+  let squareMarks = {}; // sqIdx -> 'red'|'green'|'blue'|'yellow'
+  let pendingPromoMove = null;
+
+  // Pointer Drag State
+  let dragInfo = null; // { fromSq, ghostEl, startX, startY, moved }
+  let rightDragStartSq = -1;
+
+  function toast(msg) {
+    const cont = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    cont.appendChild(el);
+    setTimeout(() => el.remove(), 3100);
+  }
+
+  function openModal(id) { document.getElementById(id)?.classList.add('show'); }
+  function closeModal(id) { document.getElementById(id)?.classList.remove('show'); }
+
+  function switchTab(tab, mobBtn = null) {
+    document.querySelectorAll('.tab-section').forEach(s => s.style.display = 'none');
+    const target = document.getElementById('tab-' + tab);
+    if (target) target.style.display = 'block';
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    if (mobBtn) {
+      document.querySelectorAll('.mob-btn').forEach(b => b.classList.remove('active'));
+      mobBtn.classList.add('active');
+    }
+
+    const titles = {
+      play: "♟️ O'yin Boshqaruvi",
+      puzzles: "🧩 Taktik Masalalar",
+      openings: "📖 Ochilishlar (Debyut)",
+      review: "📊 Chuqur Tahlil",
+      editor: "✏️ Taxta Muharriri",
+      appearance: "🎨 Mavzular & Donolar",
+      profile: "👤 Profil & Kuboklar"
     };
-  </script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      background: radial-gradient(circle at 15% 10%, rgba(124, 58, 237, 0.14), transparent 38%),
-                  radial-gradient(circle at 85% 80%, rgba(229, 184, 75, 0.08), transparent 40%), #050509;
-      color: #f8fafc; font-family: "Plus Jakarta Sans", "Noto Sans Arabic", system-ui, sans-serif;
-      transition: background 0.3s ease, color 0.3s ease;
+    document.getElementById('panelTitle').textContent = titles[tab] || 'SHOHMOT PRO';
+
+    if (tab === 'editor') {
+      Game.setInteractiveMode('editor');
+      Editor.renderPalette();
+    } else if (tab === 'play' && Game.getInteractiveMode() === 'editor') {
+      Game.setInteractiveMode('play');
+    } else if (tab === 'puzzles') {
+      Puzzles.renderList();
+    } else if (tab === 'openings') {
+      Openings.renderList();
+    } else if (tab === 'review') {
+      document.getElementById('fenInputBox').value = Game.getEngine().getFEN();
+    } else if (tab === 'profile') {
+      Profile.render();
     }
-    html:not(.dark) body {
-      background: radial-gradient(circle at 15% 10%, rgba(124, 58, 237, 0.07), transparent 40%), #f8fafc;
-      color: #0f172a;
+  }
+
+  function switchPlaySub(sub, btn = null) {
+    ['setup', 'moves', 'online'].forEach(s => {
+      const el = document.getElementById('playsub-' + s);
+      if (el) el.style.display = s === sub ? 'block' : 'none';
+    });
+    if (btn) {
+      btn.parentElement.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+    } else {
+      const tabs = document.querySelectorAll('#tab-play .sub-tab');
+      const idx = ['setup', 'moves', 'online'].indexOf(sub);
+      tabs.forEach((t, i) => t.classList.toggle('active', i === idx));
     }
-    .glass {
-      background: linear-gradient(155deg, rgba(22, 17, 43, 0.92), rgba(13, 10, 26, 0.92));
-      backdrop-filter: blur(18px); border: 1px solid #241d42; border-radius: 1.1rem;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  function onModeChange() {
+    const m = document.getElementById('selGameMode').value;
+    document.getElementById('botSelectorCard').style.display = m === 'ai' ? 'block' : 'none';
+    if (m === 'online') switchPlaySub('online');
+  }
+
+  function renderBots() {
+    const grid = document.getElementById('botsGrid');
+    const sel = Game.getSelectedBot();
+    grid.innerHTML = BOTS.map(b => `
+      <div class="bot-card ${b.id === sel.id ? 'selected' : ''}" onclick="UI.pickBot('${b.id}')">
+        <div class="bot-avatar-sm" style="font-size:24px;display:flex;align-items:center;justify-content:center;background:var(--bg-panel);">${b.avatar}</div>
+        <div class="bot-name">${b.name}</div>
+        <div class="bot-elo">${b.elo}</div>
+      </div>
+    `).join('');
+    document.getElementById('selectedBotLabel').textContent = `${sel.name} (${sel.elo})`;
+  }
+
+  function pickBot(id) {
+    Game.selectBot(id);
+    renderBots();
+    Game.updatePlayerBars();
+  }
+
+  function applyTheme(id) {
+    const t = BOARD_THEMES.find(x => x.id === id) || BOARD_THEMES[0];
+    document.documentElement.style.setProperty('--sq-light', t.light);
+    document.documentElement.style.setProperty('--sq-dark', t.dark);
+    Profile.getData().theme = t.id;
+    Profile.save();
+    renderAppearancePickers();
+  }
+
+  function applyPieceSet(id) {
+    Profile.getData().pieceSet = id;
+    Profile.save();
+    renderAppearancePickers();
+    renderBoard();
+    Game.updatePlayerBars();
+    Editor.renderPalette();
+  }
+
+  function renderAppearancePickers() {
+    const curTheme = Profile.getData().theme;
+    const curSet = Profile.getData().pieceSet;
+    const tGrid = document.getElementById('boardThemesGrid');
+    if (tGrid) {
+      tGrid.innerHTML = BOARD_THEMES.map(t => `
+        <div class="theme-swatch ${t.id === curTheme ? 'active' : ''}" onclick="UI.applyTheme('${t.id}')">
+          <div class="swatch-squares"><span style="background:${t.light}"></span><span style="background:${t.dark}"></span></div>
+          <span>${t.name}</span>
+        </div>
+      `).join('');
     }
-    .glass-hover:hover { transform: translateY(-2px); border-color: rgba(229, 184, 75, 0.55); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
-    html:not(.dark) .glass { background: rgba(255, 255, 255, 0.95); border-color: #cbd5e1; color: #0f172a; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08); }
-    html:not(.dark) .text-white { color: #0f172a; }
-    html:not(.dark) .text-slate-200 { color: #1e293b; }
-    html:not(.dark) .text-slate-300 { color: #334155; }
-    html:not(.dark) .text-slate-400 { color: #475569; }
-    html:not(.dark) .text-gold-400 { color: #9a6700; }
-    html:not(.dark) .text-royal-400 { color: #5b21b6; }
-    html:not(.dark) .text-emerald-300, html:not(.dark) .text-emerald-400 { color: #047857; }
-    html:not(.dark) .bg-obsidian-950 { background: #f1f5f9; }
-    html:not(.dark) .bg-obsidian-900 { background: #ffffff; }
-    html:not(.dark) .bg-obsidian-800 { background: #e2e8f0; color: #0f172a; }
-    html:not(.dark) .border-obsidian-700 { border-color: #cbd5e1; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: #241d42; border-radius: 4px; }
-    .fade-in { animation: fadeIn 0.35s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    .pulse-gold { animation: pulseGold 1.8s ease-in-out infinite; }
-    @keyframes pulseGold { 0%,100% { box-shadow: 0 0 0 0 rgba(229,184,75,0.5); } 50% { box-shadow: 0 0 0 10px rgba(229,184,75,0); } }
-    .shake { animation: shake 0.35s ease; }
-    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-    .spin-slow { animation: spinSlow 12s linear infinite; }
-    @keyframes spinSlow { to { transform: rotate(360deg); } }
-    .toast-success { border-color: rgba(16,185,129,0.6) !important; color: #6ee7b7; }
-    .toast-error { border-color: rgba(239,68,68,0.6) !important; color: #fca5a5; }
-    .toast-info { border-color: rgba(229,184,75,0.6) !important; color: #f3cf70; }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col pb-20 md:pb-6">
-  <canvas id="bgParticles" class="fixed inset-0 pointer-events-none z-0 opacity-70"></canvas>
-
-  <div id="pinnedMaint" class="hidden relative z-30 bg-amber-500/20 border-b border-amber-500/40 px-4 py-2 text-center text-xs font-bold text-gold-400"></div>
-  <div id="pinnedAnn" class="hidden relative z-30 bg-royal-600/25 border-b border-royal-500/40 px-4 py-2 text-center text-xs font-semibold text-white"></div>
-
-  <header class="sticky top-0 z-30 bg-obsidian-950/90 backdrop-blur-xl border-b border-obsidian-700 px-4 py-3">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
-      <div id="logoTrigger" class="flex items-center gap-2.5 cursor-pointer select-none" role="button" tabindex="0" aria-label="LINGOX">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-royal-500 via-royal-600 to-gold-500 flex items-center justify-center font-black text-white shadow-lg">LX</div>
-        <div>
-          <h1 class="text-base font-extrabold tracking-wider text-white font-display leading-none">LINGO<span class="text-gold-400">X</span></h1>
-          <p id="hdrTagline" class="text-[11px] text-gold-400 font-semibold mt-0.5 leading-none">Har tilni o'rgan</p>
+    const pGrid = document.getElementById('pieceSetsGrid');
+    if (pGrid) {
+      pGrid.innerHTML = PIECE_SETS.map(s => `
+        <div class="theme-swatch ${s.id === curSet ? 'active' : ''}" onclick="UI.applyPieceSet('${s.id}')">
+          <div style="width:36px;height:36px;">${SVGAssets.renderPieceSVG('n', 'w', s.id)}</div>
+          <span>${s.name}</span>
         </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="btnSoundToggle" type="button" class="px-2.5 py-1.5 rounded-xl bg-obsidian-900 border border-obsidian-700 text-xs font-semibold" title="Ovoz effektlari">🔔</button>
-        <button id="btnThemeToggle" type="button" class="px-2.5 py-1.5 rounded-xl bg-obsidian-900 border border-obsidian-700 text-xs font-semibold" title="Mavzu">☀️</button>
-        <select id="langSel" aria-label="Til" class="bg-obsidian-900 border border-obsidian-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer">
-          <option value="uz">🇺🇿 O'zbekcha</option>
-          <option value="en">🇺🇸 English</option>
-          <option value="ru">🇷🇺 Русский</option>
-          <option value="ar">🇸🇦 العربية</option>
-          <option value="tr">🇹🇷 Türkçe</option>
-          <option value="zh">🇨🇳 中文</option>
-        </select>
-      </div>
-    </div>
-  </header>
+      `).join('');
+    }
+  }
 
-  <div class="relative z-10 flex-1 max-w-7xl w-full mx-auto flex gap-5 p-3 md:p-5">
-    <aside id="desktopNav" class="hidden md:flex flex-col w-56 shrink-0 glass p-3 gap-1.5 h-fit sticky top-20"></aside>
-    <main id="mainView" class="flex-1 min-w-0"></main>
-  </div>
+  function computeHeatmap() {
+    const eng = Game.getEngine();
+    const wMap = Array(64).fill(0), bMap = Array(64).fill(0);
+    for (let i = 0; i < 64; i++) {
+      // Count attackers roughly by checking each square against each color
+      const r = Math.floor(i / 8), c = i % 8;
+      // Direct pawn/knight/sliding checks
+      ['w', 'b'].forEach(col => {
+        let cnt = 0;
+        const pDir = col === 'w' ? 1 : -1;
+        if (r + pDir >= 0 && r + pDir < 8) {
+          if (c - 1 >= 0 && eng.board[(r + pDir) * 8 + c - 1]?.color === col && eng.board[(r + pDir) * 8 + c - 1]?.type === 'p') cnt++;
+          if (c + 1 < 8 && eng.board[(r + pDir) * 8 + c + 1]?.color === col && eng.board[(r + pDir) * 8 + c + 1]?.type === 'p') cnt++;
+        }
+        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = eng.board[nr * 8 + nc];
+            if (p && p.color === col && p.type === 'n') cnt++;
+          }
+        });
+        [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr, dc]) => {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = eng.board[nr * 8 + nc];
+            if (p) { if (p.color === col && (p.type === 'r' || p.type === 'q')) cnt++; break; }
+            nr += dr; nc += dc;
+          }
+        });
+        [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([dr, dc]) => {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = eng.board[nr * 8 + nc];
+            if (p) { if (p.color === col && (p.type === 'b' || p.type === 'q')) cnt++; break; }
+            nr += dr; nc += dc;
+          }
+        });
+        if (col === 'w') wMap[i] = cnt; else bMap[i] = cnt;
+      });
+    }
+    return { wMap, bMap };
+  }
 
-  <nav id="mobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-obsidian-950/95 backdrop-blur-xl border-t border-obsidian-700 flex justify-around py-2 overflow-x-auto"></nav>
+  function renderBoard(lastMove = null) {
+    const grid = document.getElementById('boardGrid');
+    const eng = Game.getEngine();
+    const setId = Profile.getData().pieceSet;
+    const inCheckColor = eng.inCheck(eng.turn) ? eng.turn : null;
+    const kingCheckSq = inCheckColor ? eng.findKing(inCheckColor) : -1;
+    const pm = Game.getPremove();
 
-  <div id="ownerPinModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md items-center justify-center p-4">
-    <div class="glass max-w-sm w-full p-5 border-gold-500/40 space-y-3">
-      <div class="flex justify-between items-center">
-        <h3 class="text-sm font-bold text-gold-400">🛡️ Egasi Kirishi</h3>
-        <button id="btnPinClose" type="button" class="text-slate-400 text-sm">✕</button>
-      </div>
-      <p class="text-xs text-slate-400">Lokal boshqaruv PIN kodini kiriting (standart: 2026).</p>
-      <input id="pinInp" type="password" maxlength="16" placeholder="PIN..." class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-xs text-white" />
-      <p id="pinErr" class="hidden text-xs text-red-400">PIN noto'g'ri!</p>
-      <button id="btnPinOk" type="button" class="w-full py-2.5 rounded-xl bg-gold-500 text-obsidian-950 font-bold text-xs">Kirish</button>
-    </div>
-  </div>
+    // Determine last move squares from current tree node if not passed
+    let lmFrom = -1, lmTo = -1;
+    if (lastMove) { lmFrom = lastMove.from; lmTo = lastMove.to; }
+    else {
+      const tr = Game.getTree();
+      const curNode = tr.nodes[tr.currentId];
+      if (curNode && curNode.moveUCI) {
+        lmFrom = ChessEngine.algToIdx(curNode.moveUCI.slice(0, 2));
+        lmTo = ChessEngine.algToIdx(curNode.moveUCI.slice(2, 4));
+      }
+    }
 
-  <div id="ownerDashModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md items-center justify-center p-4">
-    <div class="glass max-w-md w-full p-5 border-royal-500/40 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex justify-between items-center border-b border-obsidian-700 pb-2">
-        <h3 class="text-base font-bold text-gold-400">👑 Egasi Paneli</h3>
-        <button id="btnDashClose" type="button" class="text-slate-400 text-sm">✕</button>
-      </div>
-      <p class="text-[11px] text-amber-400">Sozlamalar shu brauzer xotirasida saqlanadi.</p>
-      <div class="space-y-2 text-xs">
-        <label class="font-bold text-slate-300" for="annInp">E'lon matni</label>
-        <input id="annInp" type="text" maxlength="140" class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
-        <div class="flex gap-2">
-          <button id="btnAnnSave" type="button" class="flex-1 py-2 rounded-xl bg-royal-500 text-white font-bold">Qadash</button>
-          <button id="btnAnnClear" type="button" class="px-3 py-2 rounded-xl bg-obsidian-800 text-red-400 font-bold">O'chirish</button>
-        </div>
-      </div>
-      <label class="flex justify-between items-center bg-obsidian-950 border border-obsidian-700 rounded-xl p-3 text-xs cursor-pointer">
-        <span>⚠️ Profilaktika rejimi</span>
-        <input id="maintChk" type="checkbox" class="w-4 h-4 accent-gold-500" />
-      </label>
-      <div class="flex gap-2 text-xs">
-        <input id="newPinInp" type="password" maxlength="16" placeholder="Yangi PIN (4+ belgi)" class="flex-1 bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
-        <button id="btnSavePin" type="button" class="px-4 py-2 rounded-xl bg-gold-500 text-obsidian-950 font-bold">Saqlash</button>
-      </div>
-      <div class="space-y-2 pt-2 border-t border-obsidian-700">
-        <p class="text-xs font-bold text-slate-300">🎁 Bonus boshqaruvi</p>
-        <div class="flex gap-2">
-          <input id="bonusXpInp" type="number" placeholder="XP qo'shish" class="flex-1 bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white text-xs" />
-          <button id="btnBonusXp" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 text-obsidian-950 font-bold">Qo'shish</button>
-        </div>
-      </div>
-      <button id="btnResetAll" type="button" class="w-full py-2.5 rounded-xl bg-red-600/20 border border-red-500/40 text-red-300 font-bold text-xs">🔄 Barchasini tozalash</button>
-    </div>
-  </div>
+    const heat = heatmapOn ? computeHeatmap() : null;
+    let html = '';
 
-  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-obsidian-800 border border-gold-500/50 text-xs font-semibold text-white shadow-2xl" role="status"></div>
+    for (let vr = 0; vr < 8; vr++) {
+      for (let vc = 0; vc < 8; vc++) {
+        const r = flipped ? 7 - vr : vr;
+        const c = flipped ? 7 - vc : vc;
+        const sq = r * 8 + c;
+        const isLight = (r + c) % 2 === 0;
+        const p = eng.board[sq];
 
-<script type="module">
-import { geoOrthographic, geoNaturalEarth1, geoPath } from "https://cdn.jsdelivr.net/npm/d3-geo@3/+esm";
-import { feature } from "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm";
+        let cls = `sq ${isLight ? 'light' : 'dark'}`;
+        if (sq === selectedSq) cls += ' selected';
+        if (sq === lmFrom || sq === lmTo) cls += ' last-move';
+        if (sq === kingCheckSq) cls += ' in-check';
+        if (pm && (sq === pm.from || sq === pm.to)) cls += ' premove-sq';
+        if (squareMarks[sq]) cls += ` user-mark-${squareMarks[sq]}`;
+        if (eng.variant === 'koth' && (sq === 27 || sq === 28 || sq === 35 || sq === 36)) cls += ' koth-center';
 
-const $ = (id) => document.getElementById(id);
-function safeGet(k, fb = "") { try { return localStorage.getItem(k) ?? fb; } catch { return fb; } }
-function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
-function safeJson(k, fb) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch { return fb; } }
-function safeClear() { try { localStorage.clear(); } catch {} }
+        const legalMove = legalForSelected.find(m => m.to === sq);
+        let hintEl = '';
+        if (legalMove) {
+          hintEl = (p || legalMove.ep) ? '<div class="move-ring"></div>' : '<div class="move-dot"></div>';
+        }
 
-const K = {
-  pin: "lgx_pin", ann: "lgx_ann", maint: "lgx_maint", lang: "lgx_lang", theme: "lgx_theme",
-  xp: "lgx_xp", streak: "lgx_streak", course: "lgx_course", avatar: "lgx_avatar",
-  name: "lgx_name", bio: "lgx_bio", hist: "lgx_hist", offline: "lgx_off",
-  doneQuiz: "lgx_dq", doneLessons: "lgx_dl", doneCards: "lgx_dc", doneGames: "lgx_dg",
-  lastDay: "lgx_lastday", notes: "lgx_notes", ach: "lgx_ach", srs: "lgx_srs",
-  dailyDone: "lgx_daily", courseProg: "lgx_cprog", ttsVoice: "lgx_tts"
-};
+        let heatEl = '';
+        if (heat) {
+          const wC = heat.wMap[sq], bC = heat.bMap[sq];
+          if (wC > 0 || bC > 0) {
+            const bg = wC > bC
+              ? `rgba(75, 156, 226, ${Math.min(0.6, wC * 0.16)})`
+              : (bC > wC ? `rgba(224, 79, 79, ${Math.min(0.6, bC * 0.16)})` : `rgba(155, 107, 223, 0.45)`);
+            heatEl = `<div class="heat-overlay" style="background:${bg}"></div>`;
+          }
+        }
 
-const I18N = {
-  uz: {
-    dir: "ltr", tag: "Har tilni o'rgan", home: "Bosh sahifa", explore: "Tillar", map: "Xarita",
-    ai: "AI & Tarjimon", practice: "Mashqlar", profile: "Profil", dictionary: "Lug'at",
-    leaderboard: "Reyting", achievements: "Yutuqlar", notebook: "Daftar", settings: "Sozlamalar",
-    copy: "Nusxalash", copied: "Nusxalandi ✓", welcome: "Xush kelibsiz!", activeTrack: "Faol kurs",
-    xp: "XP Ball", streak: "Streak", dailyGoals: "Kunlik Vazifalar",
-    goalLesson: "1 ta dars yakunlash", goalCard: "1 ta lug'at takrorlash", goalQuiz: "1 ta davlat testini yechish",
-    langsTitle: "Dunyo Tillari (12+)", searchPh: "Til qidirish...", activeBtn: "Faol kurs ✓", selectBtn: "Tanlash",
-    globeBtn: "3D Globus", flatBtn: "2D Xarita", miniQuiz: "Mini-Test", mapErr: "Xarita yuklanmadi (internet kerak).",
-    aiTitle: "AI Til Ustozi", trTitle: "Tezkor Tarjimon", trBtn: "Tarjima", histTitle: "Tarix:",
-    sendBtn: "Yuborish", aiPh: "Savol yoki gap yozing...", voiceBtn: "Ovoz",
-    lessonTitle: "Interaktiv Dars", vocabTitle: "Lug'at Kartochkasi", speakTitle: "Nutq Tekshiruvi",
-    gameTitle: "So'z O'yini", listenBtn: "Tinglash", doneBtn: "Yakunlash", saveOff: "Oflayn saqlash",
-    savedOff: "Oflayn ✓", flipHint: "(Ochish uchun bosing)", nextBtn: "Keyingi", speakStart: "Gapirish",
-    profTitle: "Profil & Yutuqlar", editName: "Ism", editBio: "Biografiya", saveBtn: "Saqlash",
-    exportBtn: "JSON Eksport", certBtn: "Sertifikat yuklash", badgesTitle: "Yutuq Nishonlari",
-    premTitle: "Premium Tariflar (Stars / Uzcard & Humo)",
-    premNote: "Taklif etilayotgan tariflar. To'lov rasmiy shlyuz tasdig'idan keyin faollashadi.",
-    maintMsg: "⚠️ Texnik profilaktika ishlari olib borilmoqda.", correctXp: "To'g'ri!",
-    alreadyXp: "Bu vazifa bajarilgan ✓", dayUnit: "kun", savedMsg: "Saqlandi ✓",
-    dictTitle: "So'z Boyligi Lug'ati", dictPh: "So'z qidirish (UZ/EN/RU/...)", noResults: "Natija topilmadi",
-    notesTitle: "Yozma Daftar", notesPh: "Yangi eslatma yozing...", notesAdd: "Qo'shish", notesEmpty: "Hali eslatmalar yo'q",
-    lbTitle: "Reyting Jadvali", lbYou: "Siz", lbTop: "TOP O'quvchilar",
-    achTitle: "Yutuqlar", achUnlocked: "Ochilgan", achLocked: "Yopiq",
-    setTitle: "Sozlamalar", setSound: "Ovoz effektlari", setTheme: "Mavzu", setLang: "Interfeys tili",
-    setTts: "TTS Ovoz tezligi", setExport: "Barcha ma'lumotlarni eksport qilish",
-    setImport: "Ma'lumotlarni import qilish", setReset: "Hammasini tozalash",
-    srsTitle: "SRS Takrorlash", srsDue: "Takrorlash vaqti keldi", srsDone: "Bugun hammasi bajarildi ✓",
-    days: "kun", hours: "soat", minutes: "daqiqa", justNow: "hozir"
-  },
-  en: {
-    dir: "ltr", tag: "Learn every lang", home: "Home", explore: "Explore", map: "World Map",
-    ai: "AI & Translator", practice: "Practice", profile: "Profile", dictionary: "Dictionary",
-    leaderboard: "Leaderboard", achievements: "Achievements", notebook: "Notebook", settings: "Settings",
-    copy: "Copy", copied: "Copied ✓", welcome: "Welcome back!", activeTrack: "Active Course",
-    xp: "XP Points", streak: "Streak", dailyGoals: "Daily Challenges",
-    goalLesson: "Complete 1 lesson", goalCard: "Review 1 flashcard", goalQuiz: "Pass 1 country quiz",
-    langsTitle: "World Languages (12+)", searchPh: "Search language...", activeBtn: "Active ✓", selectBtn: "Select",
-    globeBtn: "3D Globe", flatBtn: "2D Map", miniQuiz: "Mini Quiz", mapErr: "Map unavailable offline.",
-    aiTitle: "AI Language Tutor", trTitle: "Quick Translator", trBtn: "Translate", histTitle: "History:",
-    sendBtn: "Send", aiPh: "Write a phrase or question...", voiceBtn: "Voice",
-    lessonTitle: "Interactive Lesson", vocabTitle: "Vocabulary Flashcard", speakTitle: "Speaking Lab",
-    gameTitle: "Word Game", listenBtn: "Listen", doneBtn: "Complete", saveOff: "Save Offline",
-    savedOff: "Offline ✓", flipHint: "(Tap to reveal)", nextBtn: "Next", speakStart: "Speak Now",
-    profTitle: "Profile & Achievements", editName: "Display Name", editBio: "Biography", saveBtn: "Save",
-    exportBtn: "Export JSON", certBtn: "Download Certificate", badgesTitle: "Achievement Badges",
-    premTitle: "Premium Plans (Stars / Uzcard & Humo)",
-    premNote: "Illustrative pricing. Activation requires verified payment gateway confirmation.",
-    maintMsg: "⚠️ Maintenance mode is currently active.", correctXp: "Correct!",
-    alreadyXp: "Already completed ✓", dayUnit: "days", savedMsg: "Saved ✓",
-    dictTitle: "Vocabulary Dictionary", dictPh: "Search word (UZ/EN/RU/...)", noResults: "No results",
-    notesTitle: "Written Notebook", notesPh: "Write new note...", notesAdd: "Add", notesEmpty: "No notes yet",
-    lbTitle: "Leaderboard", lbYou: "You", lbTop: "TOP Learners",
-    achTitle: "Achievements", achUnlocked: "Unlocked", achLocked: "Locked",
-    setTitle: "Settings", setSound: "Sound Effects", setTheme: "Theme", setLang: "Interface Language",
-    setTts: "TTS Voice Speed", setExport: "Export All Data",
-    setImport: "Import Data", setReset: "Reset Everything",
-    srsTitle: "SRS Review", srsDue: "Time to review", srsDone: "All done for today ✓",
-    days: "days", hours: "hours", minutes: "minutes", justNow: "just now"
-  },
-  ru: {
-    dir: "ltr", tag: "Учи любой язык", home: "Главная", explore: "Языки", map: "Карта",
-    ai: "ИИ и Перевод", practice: "Практика", profile: "Профиль", dictionary: "Словарь",
-    leaderboard: "Рейтинг", achievements: "Достижения", notebook: "Блокнот", settings: "Настройки",
-    copy: "Копировать", copied: "Скопировано ✓", welcome: "С возвращением!", activeTrack: "Активный курс",
-    xp: "Очки XP", streak: "Серия", dailyGoals: "Ежедневные цели",
-    goalLesson: "Пройти 1 урок", goalCard: "Повторить 1 карточку", goalQuiz: "Пройти 1 тест страны",
-    langsTitle: "Языки мира (12+)", searchPh: "Поиск языка...", activeBtn: "Активен ✓", selectBtn: "Выбрать",
-    globeBtn: "3D Глобус", flatBtn: "2D Карта", miniQuiz: "Мини-тест", mapErr: "Карта недоступна офлайн.",
-    aiTitle: "ИИ Учитель", trTitle: "Быстрый переводчик", trBtn: "Перевести", histTitle: "История:",
-    sendBtn: "Отправить", aiPh: "Введите фразу или вопрос...", voiceBtn: "Голос",
-    lessonTitle: "Интерактивный урок", vocabTitle: "Карточка словаря", speakTitle: "Практика речи",
-    gameTitle: "Игра в слова", listenBtn: "Слушать", doneBtn: "Завершить", saveOff: "Офлайн",
-    savedOff: "Офлайн ✓", flipHint: "(Нажмите)", nextBtn: "Далее", speakStart: "Говорить",
-    profTitle: "Профиль и Достижения", editName: "Имя", editBio: "О себе", saveBtn: "Сохранить",
-    exportBtn: "Экспорт JSON", certBtn: "Скачать сертификат", badgesTitle: "Значки достижений",
-    premTitle: "Премиум тарифы (Stars / Uzcard и Humo)",
-    premNote: "Ориентировочные цены. Активация только после подтверждения платежа.",
-    maintMsg: "⚠️ Ведутся технические работы.", correctXp: "Верно!",
-    alreadyXp: "Уже выполнено ✓", dayUnit: "дн.", savedMsg: "Сохранено ✓",
-    dictTitle: "Словарь", dictPh: "Поиск слова...", noResults: "Нет результатов",
-    notesTitle: "Блокнот", notesPh: "Новая заметка...", notesAdd: "Добавить", notesEmpty: "Заметок пока нет",
-    lbTitle: "Рейтинг", lbYou: "Вы", lbTop: "ТОП учеников",
-    achTitle: "Достижения", achUnlocked: "Открыто", achLocked: "Закрыто",
-    setTitle: "Настройки", setSound: "Звуки", setTheme: "Тема", setLang: "Язык интерфейса",
-    setTts: "Скорость TTS", setExport: "Экспорт данных",
-    setImport: "Импорт данных", setReset: "Сбросить всё",
-    srsTitle: "SRS Повторение", srsDue: "Пора повторять", srsDone: "На сегодня всё ✓",
-    days: "дн.", hours: "ч.", minutes: "мин.", justNow: "только что"
-  },
-  ar: {
-    dir: "rtl", tag: "تعلّم كل لغة", home: "الرئيسية", explore: "اللغات", map: "الخريطة",
-    ai: "الذكاء والترجمة", practice: "التدريب", profile: "الملف", dictionary: "القاموس",
-    leaderboard: "الترتيب", achievements: "الإنجازات", notebook: "الدفتر", settings: "الإعدادات",
-    copy: "نسخ", copied: "تم النسخ ✓", welcome: "أهلاً بك!", activeTrack: "الدورة النشطة",
-    xp: "نقاط XP", streak: "سلسلة", dailyGoals: "التحديات اليومية",
-    goalLesson: "إكمال درس واحد", goalCard: "مراجعة بطاقة واحدة", goalQuiz: "اجتياز اختبار دولة",
-    langsTitle: "لغات العالم (+12)", searchPh: "ابحث عن لغة...", activeBtn: "نشط ✓", selectBtn: "اختر",
-    globeBtn: "كرة 3D", flatBtn: "خريطة 2D", miniQuiz: "اختبار قصير", mapErr: "الخريطة غير متاحة دون اتصال.",
-    aiTitle: "المعلم الذكي", trTitle: "المترجم السريع", trBtn: "ترجمة", histTitle: "السجل:",
-    sendBtn: "إرسال", aiPh: "اكتب جملة أو سؤالاً...", voiceBtn: "صوت",
-    lessonTitle: "درس تفاعلي", vocabTitle: "بطاقة المفردات", speakTitle: "مختبر التحدث",
-    gameTitle: "لعبة الكلمات", listenBtn: "استماع", doneBtn: "إكمال", saveOff: "حفظ دون نت",
-    savedOff: "محفوظ ✓", flipHint: "(اضغط للعرض)", nextBtn: "التالي", speakStart: "تحدث الآن",
-    profTitle: "الملف والإنجازات", editName: "الاسم", editBio: "نبذة", saveBtn: "حفظ",
-    exportBtn: "تصدير JSON", certBtn: "تحميل الشهادة", badgesTitle: "شارات الإنجاز",
-    premTitle: "باقات بريميوم", premNote: "أسعار توضيحية. التفعيل عبر بوابة الدفع الرسمية.",
-    maintMsg: "⚠️ وضع الصيانة مفعل حالياً.", correctXp: "صحيح!",
-    alreadyXp: "مكتمل مسبقاً ✓", dayUnit: "أيام", savedMsg: "تم الحفظ ✓",
-    dictTitle: "قاموس المفردات", dictPh: "ابحث عن كلمة...", noResults: "لا نتائج",
-    notesTitle: "الدفتر", notesPh: "اكتب ملاحظة جديدة...", notesAdd: "إضافة", notesEmpty: "لا ملاحظات بعد",
-    lbTitle: "الترتيب", lbYou: "أنت", lbTop: "أفضل المتعلمين",
-    achTitle: "الإنجازات", achUnlocked: "مفتوح", achLocked: "مغلق",
-    setTitle: "الإعدادات", setSound: "الأصوات", setTheme: "السمة", setLang: "لغة الواجهة",
-    setTts: "سرعة TTS", setExport: "تصدير البيانات",
-    setImport: "استيراد البيانات", setReset: "إعادة تعيين",
-    srsTitle: "مراجعة SRS", srsDue: "وقت المراجعة", srsDone: "كل شيء تم اليوم ✓",
-    days: "أيام", hours: "ساعات", minutes: "دقائق", justNow: "الآن"
-  },
-  tr: {
-    dir: "ltr", tag: "Her dili öğren", home: "Ana Sayfa", explore: "Diller", map: "Harita",
-    ai: "AI & Çeviri", practice: "Pratik", profile: "Profil", dictionary: "Sözlük",
-    leaderboard: "Sıralama", achievements: "Başarılar", notebook: "Defter", settings: "Ayarlar",
-    copy: "Kopyala", copied: "Kopyalandı ✓", welcome: "Hoş geldiniz!", activeTrack: "Aktif Kurs",
-    xp: "XP Puanı", streak: "Seri", dailyGoals: "Günlük Hedefler
+        const coordRank = vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : '';
+        const coordFile = vr === 7 ? `<span class="coord-file">${'abcdefgh'[c]}</span>` : '';
+        const pieceHtml = p ? `<div class="piece-wrap" data-sq="${sq}">${SVGAssets.renderPieceSVG(p.type, p.color, setId)}</div>` : '';
+
+        html += `<div class="${cls}" data-sq="${sq}">${coordRank}${coordFile}${heatEl}${hintEl}${pieceHtml}</div>`;
+      }
+    }
+    grid.innerHTML = html;
+    renderArrows();
+  }
+
+  function algToXY(alg) {
+    const idx = ChessEngine.algToIdx(alg);
+    let r = Math.floor(idx / 8), c = idx % 8;
+    if (flipped) { r = 7 - r; c = 7 - c; }
+    return { x: c * 100 + 50, y: r * 100 + 50 };
+  }
+
+  function renderArrows() {
+    const g = document.getElementById('arrowsGroup');
+    if (!g) return;
+    g.innerHTML = arrows.map(a => {
+      const p1 = algToXY(a.fromAlg), p2 = algToXY(a.toAlg);
+      const colMap = { Green: 'rgba(129,182,76,0.85)', Red: 'rgba(224,79,79,0.85)', Blue: 'rgba(75,156,226,0.85)', Yellow: 'rgba(246,200,50,0.85)' };
+      const stroke = colMap[a.color] || colMap.Green;
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 10) return '';
+      const ux = dx / len, uy = dy / len;
+      const x2 = p2.x - ux * 18, y2 = p2.y - uy * 18;
+      return `<line x1="${p1.x}" y1="${p1.y}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="14" stroke-linecap="round" marker-end="url(#arrow${a.color})"/>`;
+    }).join('');
+  }
+
+  function drawArrow(fromAlg, toAlg, color = 'Green') {
+    arrows.push({ fromAlg, toAlg, color });
+    renderArrows();
+  }
+
+  function clearArrows() {
+    arrows = [];
+    squareMarks = {};
+    renderArrows();
+  }
+
+  function renderMoveTree() {
+    const box = document.getElementById('moveTreeBox');
+    if (!box) return;
+    const { nodes, currentId } = Game.getTree();
+    if (nodes.length <= 1) {
+      box.innerHTML = `<div style="color:var(--text-muted);text-align:center;padding:16px;font-size:12px;">Hali yurish qilinmagan. Istalgan nuqtaga qaytib boshqa variant sinashingiz mumkin!</div>`;
+      return;
+    }
+
+    function renderLine(startNodeId, isBranch = false) {
+      let html = '';
+      let nid = startNodeId;
+      if (isBranch) {
+        html += `<div class="branch-line"><span style="color:var(--purple);font-weight:800;">Var:</span>`;
+        while (nid !== undefined && nodes[nid]) {
+          const n = nodes[nid];
+          const num = n.ply % 2 === 1 ? `${Math.ceil(n.ply / 2)}. ` : '';
+          html += `<span class="branch-chip ${nid === currentId ? 'current' : ''}" onclick="Game.jumpToNode(${nid})">${num}${n.moveSAN}</span>`;
+          nid = n.children[0];
+        }
+        html += `</div>`;
+        return html;
+      }
+
+      // Main line 2-column table
+      let curId = nodes[0].children[0];
+      while (curId !== undefined && nodes[curId]) {
+        const wNode = nodes[curId];
+        const moveNo = Math.ceil(wNode.ply / 2);
+        const wCls = wNode.classification ? `<span class="badge-mv ${wNode.classification.cls}">${wNode.classification.label}</span>` : '';
+        const bId = wNode.children[0];
+        const bNode = bId !== undefined ? nodes[bId] : null;
+        const bCls = bNode?.classification ? `<span class="badge-mv ${bNode.classification.cls}">${bNode.classification.label}</span>` : '';
+
+        html += `<div class="move-row">
+          <div class="move-num">${moveNo}.</div>
+          <div class="move-chip ${wNode.id === currentId ? 'current' : ''}" onclick="Game.jumpToNode(${wNode.id})"><span>${wNode.moveSAN}</span>${wCls}</div>
+          ${bNode ? `<div class="move-chip ${bNode.id === currentId ? 'current' : ''}" onclick="Game.jumpToNode(${bNode.id})"><span>${bNode.moveSAN}</span>${bCls}</div>` : '<div></div>'}
+        </div>`;
+
+        // Render side branches off white's parent or black's parent
+        const wParent = nodes[wNode.parentId];
+        if (wParent && wParent.children.length > 1) {
+          for (let k = 1; k < wParent.children.length; k++) {
+            if (wParent.children[k] !== wNode.id) html += renderLine(wParent.children[k], true);
+          }
+        }
+        if (bNode && wNode.children.length > 1) {
+          for (let k = 1; k < wNode.children.length; k++) {
+            html += renderLine(wNode.children[k], true);
+          }
+        }
+        curId = bNode ? bNode.children[0] : undefined;
+      }
+      return html;
+    }
+
+    box.innerHTML = renderLine(0, false);
+    const curEl = box.querySelector('.current');
+    if (curEl) curEl.scrollIntoView({ block: 'nearest' });
+  }
+
+  function stepTree(dir) {
+    const { nodes, currentId } = Game.getTree();
+    const cur = nodes[currentId];
+    if (!cur) return;
+    if (dir < 0 && cur.parentId !== null) Game.jumpToNode(cur.parentId);
+    else if (dir > 0 && cur.children.length > 0) Game.jumpToNode(cur.children[0]);
+  }
+
+  function showPromoModal(from, to, color) {
+    pendingPromoMove = { from, to };
+    const setId = Profile.getData().pieceSet;
+    document.getElementById('promoChoices').innerHTML = ['q','r','b','n'].map(t => `
+      <button class="promo-btn" onclick="UI.finishPromo('${t}')">${SVGAssets.renderPieceSVG(t, color, setId)}</button>
+    `).join('');
+    openModal('promoModal');
+  }
+
+  function finishPromo(promoType) {
+    closeModal('promoModal');
+    if (!pendingPromoMove) return;
+    const mv = { ...pendingPromoMove, promo: promoType };
+    pendingPromoMove = null;
+    selectedSq = -1;
+    legalForSelected = [];
+    Game.executeMove(mv);
+  }
+
+  function tryMoveOrSelect(sq) {
+    const im = Game.getInteractiveMode();
+    if (im === 'editor') { Editor.handleSquareClick(sq); return; }
+
+    const eng = Game.getEngine();
+    const p = eng.board[sq];
+
+    // If AI/Online opponent turn, handle Premove
+    const isMyTurn = (im !== 'play') || (Game.getMode() === 'pass') || (eng.turn === Game.getPlayerColor());
+    if (!isMyTurn && Game.isGameActive()) {
+      const myC = Game.getPlayerColor();
+      if (selectedSq >= 0 && selectedSq !== sq) {
+        Game.setPremove({ from: selectedSq, to: sq });
+        selectedSq = -1;
+        legalForSelected = [];
+        renderBoard();
+        return;
+      }
+      if (p && p.color === myC) {
+        selectedSq = sq;
+        legalForSelected = [];
+        renderBoard();
+      } else {
+        Game.setPremove(null);
+        selectedSq = -1;
+        renderBoard();
+      }
+      return;
+    }
+
+    // Attempt move if legal
+    if (selectedSq >= 0) {
+      // Support Chess960 castling by clicking own rook
+      let candidates = legalForSelected.filter(m => m.to === sq);
+      if (candidates.length === 0 && eng.variant === 'chess960' && p && p.type === 'r' && p.color === eng.turn) {
+        candidates = legalForSelected.filter(m => m.castle && m.rookFrom === sq);
+      }
+
+      if (candidates.length > 0) {
+        const promoMoves = candidates.filter(m => m.promo);
+        if (promoMoves.length > 0) {
+          showPromoModal(candidates[0].from, candidates[0].to, eng.turn);
+          return;
+        }
+        selectedSq = -1;
+        legalForSelected = [];
+        Game.executeMove(candidates[0]);
+        return;
+      }
+    }
+
+    // Select own piece
+    if (p && p.color === eng.turn) {
+      if (selectedSq === sq) {
+        selectedSq = -1;
+        legalForSelected = [];
+      } else {
+        selectedSq = sq;
+        legalForSelected = eng.generateLegalMoves(eng.turn).filter(m => m.from === sq);
+      }
+    } else {
+      selectedSq = -1;
+      legalForSelected = [];
+    }
+    renderBoard();
+  }
+
+  function setupBoardEvents() {
+    const grid = document.getElementById('boardGrid');
+    grid.addEventListener('contextmenu', e => e.preventDefault());
+
+    function getSqFromPoint(x, y) {
+      const rect = grid.getBoundingClientRect();
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return -1;
+      const vc = Math.floor(((x - rect.left) / rect.width) * 8);
+      const vr = Math.floor(((y - rect.top) / rect.height) * 8);
+      const r = flipped ? 7 - vr : vr;
+      const c = flipped ? 7 - vc : vc;
+      return r * 8 + c;
+    }
+
+    grid.addEventListener('pointerdown', e => {
+      const sq = getSqFromPoint(e.clientX, e.clientY);
+      if (sq < 0) return;
+      if (e.button === 2) {
+        rightDragStartSq = sq;
+        return;
+      }
+      // Left click / Touch
+      if (arrows.length > 0 || Object.keys(squareMarks).length > 0) clearArrows();
+
+      const eng = Game.getEngine();
+      const p = eng.board[sq];
+      if (Game.getInteractiveMode() === 'editor') { Editor.handleSquareClick(sq); return; }
+
+      const canDragPiece = p && (
+        (Game.getInteractiveMode() !== 'play' && p.color === eng.turn) ||
+        (Game.getMode() === 'pass' && p.color === eng.turn) ||
+        (p.color === Game.getPlayerColor())
+      );
+
+      if (canDragPiece) {
+        dragInfo = {
+          fromSq: sq,
+          startX: e.clientX,
+          startY: e.clientY,
+          moved: false,
+          ghostEl: null
+        };
+        if (selectedSq !== sq && p.color === eng.turn) {
+          selectedSq = sq;
+          legalForSelected = eng.generateLegalMoves(eng.turn).filter(m => m.from === sq);
+          renderBoard();
+        }
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!dragInfo) return;
+      const dist = Math.hypot(e.clientX - dragInfo.startX, e.clientY - dragInfo.startY);
+      if (!dragInfo.moved && dist > 6) {
+        dragInfo.moved = true;
+        const p = Game.getEngine().board[dragInfo.fromSq];
+        if (!p) { dragInfo = null; return; }
+        const rect = grid.getBoundingClientRect();
+        const sqSize = rect.width / 8;
+        const ghost = document.createElement('div');
+        ghost.className = 'dragging-ghost';
+        ghost.style.width = sqSize + 'px';
+        ghost.style.height = sqSize + 'px';
+        ghost.innerHTML = SVGAssets.renderPieceSVG(p.type, p.color, Profile.getData().pieceSet);
+        document.body.appendChild(ghost);
+        dragInfo.ghostEl = ghost;
+        const orig = grid.querySelector(`.piece-wrap[data-sq="${dragInfo.fromSq}"]`);
+        if (orig) orig.style.opacity = '0.2';
+      }
+      if (dragInfo.ghostEl) {
+        dragInfo.ghostEl.style.left = e.clientX + 'px';
+        dragInfo.ghostEl.style.top = e.clientY + 'px';
+      }
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (e.button === 2 && rightDragStartSq >= 0) {
+        const endSq = getSqFromPoint(e.clientX, e.clientY);
+        const col = e.shiftKey ? 'Red' : (e.altKey ? 'Blue' : (e.ctrlKey ? 'Yellow' : 'Green'));
+        if (endSq === rightDragStartSq) {
+          const markCol = col.toLowerCase();
+          if (squareMarks[endSq] === markCol) delete squareMarks[endSq];
+          else squareMarks[endSq] = markCol;
+          renderBoard();
+        } else if (endSq >= 0) {
+          drawArrow(ChessEngine.idxToAlg(rightDragStartSq), ChessEngine.idxToAlg(endSq), col);
+        }
+        rightDragStartSq = -1;
+        return;
+      }
+
+      if (dragInfo) {
+        const targetSq = getSqFromPoint(e.clientX, e.clientY);
+        const fromSq = dragInfo.fromSq;
+        const wasMoved = dragInfo.moved;
+        if (dragInfo.ghostEl) dragInfo.ghostEl.remove();
+        dragInfo = null;
+
+        if (wasMoved && targetSq >= 0 && targetSq !== fromSq) {
+          selectedSq = fromSq;
+          legalForSelected = Game.getEngine().generateLegalMoves(Game.getEngine().turn).filter(m => m.from === fromSq);
+          tryMoveOrSelect(targetSq);
+        } else if (!wasMoved && targetSq >= 0) {
+          tryMoveOrSelect(targetSq);
+        } else {
+          renderBoard();
+        }
+      } else if (e.target.closest('#boardGrid')) {
+        const sq = getSqFromPoint(e.clientX, e.clientY);
+        if (sq >= 0) tryMoveOrSelect(sq);
+      }
+    });
+  }
+
+  function toggleDayNight() {
+    const isLight = document.body.classList.toggle('light-mode');
+    document.getElementById('btnDayNight').textContent = isLight ? '☀️ Kun' : '🌙 Tun';
+    Profile.getData().darkMode = !isLight;
+    Profile.save();
+  }
+
+  function toggleZenMode() {
+    const on = document.body.classList.toggle('zen-mode');
+    document.getElementById('btnZen').classList.toggle('active', on);
+    if (on) Profile.unlockAchievement('mode_zen');
+  }
+
+  function toggle3DMode() {
+    const wrap = document.getElementById('boardPerspectiveWrap');
+    const on = wrap.classList.toggle('mode-3d');
+    document.getElementById('btn3D').classList.toggle('active', on);
+    if (on) Profile.unlockAchievement('mode_3d');
+  }
+
+  function toggleSound() {
+    const on = AudioEngine.toggleEnabled();
+    document.getElementById('btnSound').textContent = on ? '🔊 Ovoz' : '🔇 Jim';
+  }
+
+  function toggleHeatmap() {
+    heatmapOn = !heatmapOn;
+    document.getElementById('btnHeatmap').classList.toggle('active', heatmapOn);
+    if (heatmapOn) Profile.unlockAchievement('heatmap');
+    renderBoard();
+  }
+
+  function toggleCoach() {
+    const on = Game.toggleCoach();
+    document.getElementById('btnCoachToggle').classList.toggle('active', on);
+    toast(on ? '🎓 Shaxsiy Murabbiy yoqildi' : '🎓 Murabbiy o\'chirildi');
+  }
+
+  function toggleVoice() {
+    const on = AudioEngine.toggleVoice();
+    document.getElementById('btnVoiceToggle').classList.toggle('active', on);
+    toast(on ? '🗣️ Ovozli sharhlovchi yoqildi' : '🗣️ Ovozli sharhlovchi o\'chirildi');
+  }
+
+  function cycleAmbient() {
+    const next = (AudioEngine.getAmbient() + 1) % 3;
+    AudioEngine.setAmbient(next);
+    const labels = ["🌧️ Fon: O'chiq", "🌧️ Yomg'ir", "🔥 Kamin"];
+    document.getElementById('btnAmbient').textContent = labels[next];
+  }
+
+  function flipBoard() {
+    flipped = !flipped;
+    renderBoard();
+    Game.updatePlayerBars();
+  }
+
+  function setFlipped(val) {
+    flipped = val;
+    renderBoard();
+    Game.updatePlayerBars();
+  }
+
+  function appendChat(sender, text, cls = 'bot') {
+    const box = document.getElementById('chatBox');
+    if (!box) return;
+    const div = document.createElement('div');
+    div.className = `chat-msg ${cls}`;
+    div.innerHTML = `<b>${sender}:</b> ${text}`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function sendChat() {
+    const inp = document.getElementById('chatInput');
+    const txt = inp.value.trim();
+    if (!txt) return;
+    inp.value = '';
+    appendChat(Profile.getData().name, txt, 'me');
+    if (Game.getMode() === 'online') Online.sendPayload({ type: 'chat', text: txt });
+  }
+
+  function showFloatingEmoji(emoji) {
+    const stage = document.getElementById('boardPerspectiveWrap');
+    const el = document.createElement('div');
+    el.className = 'emoji-float';
+    el.textContent = emoji;
+    stage.appendChild(el);
+    setTimeout(() => el.remove(), 1300);
+  }
+
+  function sendEmoji(emoji) {
+    showFloatingEmoji(emoji);
+    if (Game.getMode() === 'online') Online.sendPayload({ type: 'emoji', emoji });
+  }
+
+  function init() {
+    Profile.load();
+    const pData = Profile.getData();
+    if (!pData.darkMode) {
+      document.body.classList.add('light-mode');
+      document.getElementById('btnDayNight').textContent = '☀️ Kun';
+    }
+    applyTheme(pData.theme);
+    renderBots();
+    renderAppearancePickers();
+    Profile.render();
+    Puzzles.renderList();
+    Openings.renderList();
+    setupBoardEvents();
+    Online.init();
+
+    document.getElementById('btnCoachToggle').classList.add('active');
+    if (!Online.getRoomId()) Game.startNewGame();
+
+    // Telegram Mini App compatibility
+    if (window.Telegram?.WebApp) {
+      try {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      } catch (e) {}
+    }
+  }
+
+  return {
+    init, toast, openModal, closeModal, switchTab, switchPlaySub, onModeChange,
+    renderBots, pickBot, applyTheme, applyPieceSet, renderBoard, renderMoveTree, stepTree,
+    drawArrow, clearArrows, finishPromo, toggleDayNight, toggleZenMode, toggle3DMode,
+    toggleSound, toggleHeatmap, toggleCoach, toggleVoice, cycleAmbient, flipBoard, setFlipped,
+    isFlipped: () => flipped, appendChat, sendChat, sendEmoji, showFloatingEmoji
+  };
+})();
+
+window.addEventListener('DOMContentLoaded', UI.init);
+</script>
+</body>
+        </html>
