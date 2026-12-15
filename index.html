@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="uz" class="dark">
 <head>
-  <!-- LINGOX — Asosiy sahifa va mobil moslashuv -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#050509" />
-  <!-- Xavfsizlik siyosati (CSP): eval() taqiqlangan, faqat ishonchli manbalarga ruxsat -->
+  <meta name="description" content="LINGOX — 12+ tilni interaktiv o'rganish platformasi" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self';" />
   <title>LINGOX — Har tilni o'rgan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,7 +15,6 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    // LINGOX ranglar palitrasi
     tailwind.config = {
       darkMode: "class",
       theme: {
@@ -33,12 +33,12 @@
     };
   </script>
   <style>
-    /* Premium glassmorphism, yorug'/qorong'i rejim va animatsiyalar */
     * { box-sizing: border-box; }
     body {
       background: radial-gradient(circle at 15% 10%, rgba(124, 58, 237, 0.14), transparent 38%),
                   radial-gradient(circle at 85% 80%, rgba(229, 184, 75, 0.08), transparent 40%), #050509;
       color: #f8fafc; font-family: "Plus Jakarta Sans", "Noto Sans Arabic", system-ui, sans-serif;
+      transition: background 0.3s ease, color 0.3s ease;
     }
     html:not(.dark) body {
       background: radial-gradient(circle at 15% 10%, rgba(124, 58, 237, 0.07), transparent 40%), #f8fafc;
@@ -47,9 +47,9 @@
     .glass {
       background: linear-gradient(155deg, rgba(22, 17, 43, 0.92), rgba(13, 10, 26, 0.92));
       backdrop-filter: blur(18px); border: 1px solid #241d42; border-radius: 1.1rem;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); transition: transform 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .glass-hover:hover { transform: translateY(-2px); border-color: rgba(229, 184, 75, 0.55); }
+    .glass-hover:hover { transform: translateY(-2px); border-color: rgba(229, 184, 75, 0.55); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
     html:not(.dark) .glass { background: rgba(255, 255, 255, 0.95); border-color: #cbd5e1; color: #0f172a; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08); }
     html:not(.dark) .text-white { color: #0f172a; }
     html:not(.dark) .text-slate-200 { color: #1e293b; }
@@ -64,21 +64,27 @@
     html:not(.dark) .border-obsidian-700 { border-color: #cbd5e1; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #241d42; border-radius: 4px; }
+    .fade-in { animation: fadeIn 0.35s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .pulse-gold { animation: pulseGold 1.8s ease-in-out infinite; }
+    @keyframes pulseGold { 0%,100% { box-shadow: 0 0 0 0 rgba(229,184,75,0.5); } 50% { box-shadow: 0 0 0 10px rgba(229,184,75,0); } }
+    .shake { animation: shake 0.35s ease; }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+    .spin-slow { animation: spinSlow 12s linear infinite; }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    .toast-success { border-color: rgba(16,185,129,0.6) !important; color: #6ee7b7; }
+    .toast-error { border-color: rgba(239,68,68,0.6) !important; color: #fca5a5; }
+    .toast-info { border-color: rgba(229,184,75,0.6) !important; color: #f3cf70; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-20 md:pb-6">
-
-  <!-- Animatsiyali fon zarralari -->
   <canvas id="bgParticles" class="fixed inset-0 pointer-events-none z-0 opacity-70"></canvas>
 
-  <!-- Egasi bannerlari -->
   <div id="pinnedMaint" class="hidden relative z-30 bg-amber-500/20 border-b border-amber-500/40 px-4 py-2 text-center text-xs font-bold text-gold-400"></div>
   <div id="pinnedAnn" class="hidden relative z-30 bg-royal-600/25 border-b border-royal-500/40 px-4 py-2 text-center text-xs font-semibold text-white"></div>
 
-  <!-- YUQORI HEADER -->
   <header class="sticky top-0 z-30 bg-obsidian-950/90 backdrop-blur-xl border-b border-obsidian-700 px-4 py-3">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
-      <!-- Logotip (5 marta bosilsa yoki Enter bilan Egasi PIN oynasi ochiladi) -->
       <div id="logoTrigger" class="flex items-center gap-2.5 cursor-pointer select-none" role="button" tabindex="0" aria-label="LINGOX">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-royal-500 via-royal-600 to-gold-500 flex items-center justify-center font-black text-white shadow-lg">LX</div>
         <div>
@@ -86,7 +92,6 @@
           <p id="hdrTagline" class="text-[11px] text-gold-400 font-semibold mt-0.5 leading-none">Har tilni o'rgan</p>
         </div>
       </div>
-
       <div class="flex items-center gap-2">
         <button id="btnSoundToggle" type="button" class="px-2.5 py-1.5 rounded-xl bg-obsidian-900 border border-obsidian-700 text-xs font-semibold" title="Ovoz effektlari">🔔</button>
         <button id="btnThemeToggle" type="button" class="px-2.5 py-1.5 rounded-xl bg-obsidian-900 border border-obsidian-700 text-xs font-semibold" title="Mavzu">☀️</button>
@@ -102,37 +107,33 @@
     </div>
   </header>
 
-  <!-- ASOSIY ISHCHI MAYDON -->
   <div class="relative z-10 flex-1 max-w-7xl w-full mx-auto flex gap-5 p-3 md:p-5">
-    <aside id="desktopNav" class="hidden md:flex flex-col w-52 shrink-0 glass p-3 gap-1.5 h-fit sticky top-20"></aside>
+    <aside id="desktopNav" class="hidden md:flex flex-col w-56 shrink-0 glass p-3 gap-1.5 h-fit sticky top-20"></aside>
     <main id="mainView" class="flex-1 min-w-0"></main>
   </div>
 
-  <!-- MOBIL PASTKI NAVIGATSIYA -->
-  <nav id="mobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-obsidian-950/95 backdrop-blur-xl border-t border-obsidian-700 flex justify-around py-2"></nav>
+  <nav id="mobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-obsidian-950/95 backdrop-blur-xl border-t border-obsidian-700 flex justify-around py-2 overflow-x-auto"></nav>
 
-  <!-- EGASI PIN MODALI -->
   <div id="ownerPinModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md items-center justify-center p-4">
     <div class="glass max-w-sm w-full p-5 border-gold-500/40 space-y-3">
       <div class="flex justify-between items-center">
         <h3 class="text-sm font-bold text-gold-400">🛡️ Egasi Kirishi</h3>
-        <button id="btnPinClose" type="button" class="text-slate-400 text-sm" aria-label="Yopish">✕</button>
+        <button id="btnPinClose" type="button" class="text-slate-400 text-sm">✕</button>
       </div>
       <p class="text-xs text-slate-400">Lokal boshqaruv PIN kodini kiriting (standart: 2026).</p>
       <input id="pinInp" type="password" maxlength="16" placeholder="PIN..." class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-xs text-white" />
-      <p id="pinErr" class="hidden text-xs text-red-400" role="alert">PIN noto'g'ri!</p>
+      <p id="pinErr" class="hidden text-xs text-red-400">PIN noto'g'ri!</p>
       <button id="btnPinOk" type="button" class="w-full py-2.5 rounded-xl bg-gold-500 text-obsidian-950 font-bold text-xs">Kirish</button>
     </div>
   </div>
 
-  <!-- EGASI BOSHQARUV PANELI -->
   <div id="ownerDashModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md items-center justify-center p-4">
-    <div class="glass max-w-md w-full p-5 border-royal-500/40 space-y-4">
+    <div class="glass max-w-md w-full p-5 border-royal-500/40 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-obsidian-700 pb-2">
         <h3 class="text-base font-bold text-gold-400">👑 Egasi Paneli</h3>
-        <button id="btnDashClose" type="button" class="text-slate-400 text-sm" aria-label="Yopish">✕</button>
+        <button id="btnDashClose" type="button" class="text-slate-400 text-sm">✕</button>
       </div>
-      <p class="text-[11px] text-amber-400">Eslatma: Sozlamalar shu brauzer xotirasida saqlanadi.</p>
+      <p class="text-[11px] text-amber-400">Sozlamalar shu brauzer xotirasida saqlanadi.</p>
       <div class="space-y-2 text-xs">
         <label class="font-bold text-slate-300" for="annInp">E'lon matni</label>
         <input id="annInp" type="text" maxlength="140" class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
@@ -149,622 +150,161 @@
         <input id="newPinInp" type="password" maxlength="16" placeholder="Yangi PIN (4+ belgi)" class="flex-1 bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
         <button id="btnSavePin" type="button" class="px-4 py-2 rounded-xl bg-gold-500 text-obsidian-950 font-bold">Saqlash</button>
       </div>
+      <div class="space-y-2 pt-2 border-t border-obsidian-700">
+        <p class="text-xs font-bold text-slate-300">🎁 Bonus boshqaruvi</p>
+        <div class="flex gap-2">
+          <input id="bonusXpInp" type="number" placeholder="XP qo'shish" class="flex-1 bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white text-xs" />
+          <button id="btnBonusXp" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 text-obsidian-950 font-bold">Qo'shish</button>
+        </div>
+      </div>
       <button id="btnResetAll" type="button" class="w-full py-2.5 rounded-xl bg-red-600/20 border border-red-500/40 text-red-300 font-bold text-xs">🔄 Barchasini tozalash</button>
     </div>
   </div>
 
-  <!-- Toast xabari -->
-  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-obsidian-800 border border-gold-500/50 text-xs font-semibold text-white shadow-2xl" role="status"></div><script type="module">
-    import { geoOrthographic, geoNaturalEarth1, geoPath } from "https://cdn.jsdelivr.net/npm/d3-geo@3/+esm";
-    import { feature } from "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm";
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-obsidian-800 border border-gold-500/50 text-xs font-semibold text-white shadow-2xl" role="status"></div>
 
-    // =========================================================================
-    // 1. XAVFSIZ XOTIRA VA 6 TILLI LUG'AT
-    // =========================================================================
-    const $ = (id) => document.getElementById(id);
-    function safeGet(k, fb = "") { try { return localStorage.getItem(k) ?? fb; } catch { return fb; } }
-    function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
-    function safeJson(k, fb) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch { return fb; } }
-    function safeClear() { try { localStorage.clear(); } catch {} }
+<script type="module">
+import { geoOrthographic, geoNaturalEarth1, geoPath } from "https://cdn.jsdelivr.net/npm/d3-geo@3/+esm";
+import { feature } from "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm";
 
-    const K = {
-      pin: "lgx_pin", ann: "lgx_ann", maint: "lgx_maint", lang: "lgx_lang", theme: "lgx_theme",
-      xp: "lgx_xp", streak: "lgx_streak", course: "lgx_course", avatar: "lgx_avatar",
-      name: "lgx_name", bio: "lgx_bio", hist: "lgx_hist", offline: "lgx_off",
-      doneQuiz: "lgx_dq", doneLessons: "lgx_dl", doneCards: "lgx_dc", doneGames: "lgx_dg"
-    };
+const $ = (id) => document.getElementById(id);
+function safeGet(k, fb = "") { try { return localStorage.getItem(k) ?? fb; } catch { return fb; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+function safeJson(k, fb) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch { return fb; } }
+function safeClear() { try { localStorage.clear(); } catch {} }
 
-    const I18N = {
-      uz: {
-        dir: "ltr", tag: "Har tilni o'rgan", home: "Bosh sahifa", explore: "Tillar", map: "Xarita",
-        ai: "AI & Tarjimon", practice: "Mashqlar", profile: "Profil & Pro", copy: "Nusxalash", copied: "Nusxalandi ✓",
-        welcome: "Xush kelibsiz!", activeTrack: "Faol kurs", xp: "XP Ball", streak: "Streak",
-        dailyGoals: "Kunlik Vazifalar", goalLesson: "1 ta dars yakunlash", goalCard: "1 ta lug'at takrorlash", goalQuiz: "1 ta davlat testini yechish",
-        langsTitle: "Dunyo Tillari (12+)", searchPh: "Til qidirish...", activeBtn: "Faol kurs ✓", selectBtn: "Tanlash",
-        globeBtn: "3D Globus", flatBtn: "2D Xarita", miniQuiz: "Mini-Test", mapErr: "Xarita yuklanmadi (internet kerak).",
-        aiTitle: "AI Til Ustozi", trTitle: "Tezkor Tarjimon", trBtn: "Tarjima", histTitle: "Tarix:",
-        sendBtn: "Yuborish", aiPh: "Savol yoki gap yozing...", voiceBtn: "Ovoz",
-        lessonTitle: "Interaktiv Dars", vocabTitle: "Lug'at Kartochkasi", speakTitle: "Nutq Tekshiruvi",
-        gameTitle: "So'z O'yini", listenBtn: "Tinglash", doneBtn: "Yakunlash", saveOff: "Oflayn saqlash",
-        savedOff: "Oflayn ✓", flipHint: "(Ochish uchun bosing)", nextBtn: "Keyingi", speakStart: "Gapirish",
-        profTitle: "Profil & Yutuqlar", editName: "Ism", editBio: "Biografiya", saveBtn: "Saqlash",
-        exportBtn: "JSON Eksport", certBtn: "Sertifikat yuklash", badgesTitle: "Yutuq Nishonlari",
-        premTitle: "Premium Tariflar (Stars / Uzcard & Humo)",
-        premNote: "Taklif etilayotgan tariflar. To'lov rasmiy shlyuz tasdig'idan keyin faollashadi.",
-        maintMsg: "⚠️ Texnik profilaktika ishlari olib borilmoqda.", correctXp: "To'g'ri!", alreadyXp: "Bu vazifa bajarilgan ✓",
-        dayUnit: "kun", savedMsg: "Saqlandi ✓"
-      },
-      en: {
-        dir: "ltr", tag: "Learn every lang", home: "Home", explore: "Explore", map: "World Map",
-        ai: "AI & Translator", practice: "Practice", profile: "Profile & Pro", copy: "Copy", copied: "Copied ✓",
-        welcome: "Welcome back!", activeTrack: "Active Course", xp: "XP Points", streak: "Streak",
-        dailyGoals: "Daily Challenges", goalLesson: "Complete 1 lesson", goalCard: "Review 1 flashcard", goalQuiz: "Pass 1 country quiz",
-        langsTitle: "World Languages (12+)", searchPh: "Search language...", activeBtn: "Active ✓", selectBtn: "Select",
-        globeBtn: "3D Globe", flatBtn: "2D Map", miniQuiz: "Mini Quiz", mapErr: "Map unavailable offline.",
-        aiTitle: "AI Language Tutor", trTitle: "Quick Translator", trBtn: "Translate", histTitle: "History:",
-        sendBtn: "Send", aiPh: "Write a phrase or question...", voiceBtn: "Voice",
-        lessonTitle: "Interactive Lesson", vocabTitle: "Vocabulary Flashcard", speakTitle: "Speaking Lab",
-        gameTitle: "Word Game", listenBtn: "Listen", doneBtn: "Complete", saveOff: "Save Offline",
-        savedOff: "Offline ✓", flipHint: "(Tap to reveal)", nextBtn: "Next", speakStart: "Speak Now",
-        profTitle: "Profile & Achievements", editName: "Display Name", editBio: "Biography", saveBtn: "Save",
-        exportBtn: "Export JSON", certBtn: "Download Certificate", badgesTitle: "Achievement Badges",
-        premTitle: "Premium Plans (Stars / Uzcard & Humo)",
-        premNote: "Illustrative pricing. Activation requires verified payment gateway confirmation.",
-        maintMsg: "⚠️ Maintenance mode is currently active.", correctXp: "Correct!", alreadyXp: "Already completed ✓",
-        dayUnit: "days", savedMsg: "Saved ✓"
-      },
-      ru: {
-        dir: "ltr", tag: "Учи любой язык", home: "Главная", explore: "Языки", map: "Карта",
-        ai: "ИИ и Перевод", practice: "Практика", profile: "Профиль", copy: "Копировать", copied: "Скопировано ✓",
-        welcome: "С возвращением!", activeTrack: "Активный курс", xp: "Очки XP", streak: "Серия",
-        dailyGoals: "Ежедневные цели", goalLesson: "Пройти 1 урок", goalCard: "Повторить 1 карточку", goalQuiz: "Пройти 1 тест страны",
-        langsTitle: "Языки мира (12+)", searchPh: "Поиск языка...", activeBtn: "Активен ✓", selectBtn: "Выбрать",
-        globeBtn: "3D Глобус", flatBtn: "2D Карта", miniQuiz: "Мини-тест", mapErr: "Карта недоступна офлайн.",
-        aiTitle: "ИИ Учитель", trTitle: "Быстрый переводчик", trBtn: "Перевести", histTitle: "История:",
-        sendBtn: "Отправить", aiPh: "Введите фразу или вопрос...", voiceBtn: "Голос",
-        lessonTitle: "Интерактивный урок", vocabTitle: "Карточка словаря", speakTitle: "Практика речи",
-        gameTitle: "Игра в слова", listenBtn: "Слушать", doneBtn: "Завершить", saveOff: "Офлайн",
-        savedOff: "Офлайн ✓", flipHint: "(Нажмите)", nextBtn: "Далее", speakStart: "Говорить",
-        profTitle: "Профиль и Достижения", editName: "Имя", editBio: "О себе", saveBtn: "Сохранить",
-        exportBtn: "Экспорт JSON", certBtn: "Скачать сертификат", badgesTitle: "Значки достижений",
-        premTitle: "Премиум тарифы (Stars / Uzcard и Humo)",
-        premNote: "Ориентировочные цены. Активация только после подтверждения платежа.",
-        maintMsg: "⚠️ Ведутся технические работы.", correctXp: "Верно!", alreadyXp: "Уже выполнено ✓",
-        dayUnit: "дн.", savedMsg: "Сохранено ✓"
-      },
-      ar: {
-        dir: "rtl", tag: "تعلّم كل لغة", home: "الرئيسية", explore: "اللغات", map: "الخريطة",
-        ai: "الذكاء والترجمة", practice: "التدريب", profile: "الملف", copy: "نسخ", copied: "تم النسخ ✓",
-        welcome: "أهلاً بك!", activeTrack: "الدورة النشطة", xp: "نقاط XP", streak: "سلسلة",
-        dailyGoals: "التحديات اليومية", goalLesson: "إكمال درس واحد", goalCard: "مراجعة بطاقة واحدة", goalQuiz: "اجتياز اختبار دولة",
-        langsTitle: "لغات العالم (+12)", searchPh: "ابحث عن لغة...", activeBtn: "نشط ✓", selectBtn: "اختر",
-        globeBtn: "كرة 3D", flatBtn: "خريطة 2D", miniQuiz: "اختبار قصير", mapErr: "الخريطة غير متاحة دون اتصال.",
-        aiTitle: "المعلم الذكي", trTitle: "المترجم السريع", trBtn: "ترجمة", histTitle: "السجل:",
-        sendBtn: "إرسال", aiPh: "اكتب جملة أو سؤالاً...", voiceBtn: "صوت",
-        lessonTitle: "درس تفاعلي", vocabTitle: "بطاقة المفردات", speakTitle: "مختبر التحدث",
-        gameTitle: "لعبة الكلمات", listenBtn: "استماع", doneBtn: "إكمال", saveOff: "حفظ دون نت",
-        savedOff: "محفوظ ✓", flipHint: "(اضغط للعرض)", nextBtn: "التالي", speakStart: "تحدث الآن",
-        profTitle: "الملف والإنجازات", editName: "الاسم", editBio: "نبذة", saveBtn: "حفظ",
-        exportBtn: "تصدير JSON", certBtn: "تحميل الشهادة", badgesTitle: "شارات الإنجاز",
-        premTitle: "باقات بريميوم",
-        premNote: "أسعار توضيحية. التفعيل يتم عبر بوابة الدفع الرسمية.",
-        maintMsg: "⚠️ وضع الصيانة مفعل حالياً.", correctXp: "صحيح!", alreadyXp: "مكتمل مسبقاً ✓",
-        dayUnit: "أيام", savedMsg: "تم الحفظ ✓"
-      },
-      tr: {
-        dir: "ltr", tag: "Her dili öğren", home: "Ana Sayfa", explore: "Diller", map: "Harita",
-        ai: "AI & Çeviri", practice: "Pratik", profile: "Profil & Pro", copy: "Kopyala", copied: "Kopyalandı ✓",
-        welcome: "Hoş geldiniz!", activeTrack: "Aktif Kurs", xp: "XP Puanı", streak: "Seri",
-        dailyGoals: "Günlük Hedefler", goalLesson: "1 ders tamamla", goalCard: "1 kelime kartı çalış", goalQuiz: "1 ülke testi çöz",
-        langsTitle: "Dünya Dilleri (12+)", searchPh: "Dil ara...", activeBtn: "Aktif ✓", selectBtn: "Seç",
-        globeBtn: "3D Küre", flatBtn: "2D Harita", miniQuiz: "Mini Test", mapErr: "Harita çevrimdışı yüklenemedi.",
-        aiTitle: "AI Dil Öğretmeni", trTitle: "Hızlı Çevirmen", trBtn: "Çevir", histTitle: "Geçmiş:",
-        sendBtn: "Gönder", aiPh: "Bir cümle veya soru yazın...", voiceBtn: "Ses",
-        lessonTitle: "İnteraktif Ders", vocabTitle: "Kelime Kartı", speakTitle: "Konuşma Pratiği",
-        gameTitle: "Kelime Oyunu", listenBtn: "Dinle", doneBtn: "Tamamla", saveOff: "Çevrimdışı",
-        savedOff: "Kaydedildi ✓", flipHint: "(Dokun)", nextBtn: "Sonraki", speakStart: "Konuş",
-        profTitle: "Profil ve Başarılar", editName: "İsim", editBio: "Biyografi", saveBtn: "Kaydet",
-        exportBtn: "JSON Dışa Aktar", certBtn: "Sertifika İndir", badgesTitle: "Başarı Rozetleri",
-        premTitle: "Premium Planlar",
-        premNote: "Önerilen fiyatlar. Ödeme ağ geçidi onayı gereklidir.",
-        maintMsg: "⚠️ Bakım çalışması devam etmektedir.", correctXp: "Doğru!", alreadyXp: "Tamamlandı ✓",
-        dayUnit: "gün", savedMsg: "Kaydedildi ✓"
-      },
-      zh: {
-        dir: "ltr", tag: "学习每种语言", home: "首页", explore: "语言库", map: "世界地图",
-        ai: "AI 与翻译", practice: "练习", profile: "个人与会员", copy: "复制", copied: "已复制 ✓",
-        welcome: "欢迎回来！", activeTrack: "当前课程", xp: "经验值", streak: "连续天数",
-        dailyGoals: "每日挑战", goalLesson: "完成 1 节课程", goalCard: "复习 1 张词卡", goalQuiz: "通过 1 个国家测验",
-        langsTitle: "世界语言 (12+)", searchPh: "搜索语言...", activeBtn: "当前 ✓", selectBtn: "选择",
-        globeBtn: "3D 地球", flatBtn: "2D 地图", miniQuiz: "小测验", mapErr: "离线无法加载地图。",
-        aiTitle: "AI 语言导师", trTitle: "快速翻译", trBtn: "翻译", histTitle: "历史记录：",
-        sendBtn: "发送", aiPh: "输入句子或问题...", voiceBtn: "语音",
-        lessonTitle: "互动课程", vocabTitle: "词汇卡片", speakTitle: "口语测试",
-        gameTitle: "单词游戏", listenBtn: "朗读", doneBtn: "完成", saveOff: "离线保存",
-        savedOff: "已离线 ✓", flipHint: "(点击翻转)", nextBtn: "下一个", speakStart: "开始朗读",
-        profTitle: "个人资料与成就", editName: "昵称", editBio: "简介", saveBtn: "保存",
-        exportBtn: "导出 JSON", certBtn: "下载证书", badgesTitle: "成就徽章",
-        premTitle: "高级会员方案",
-        premNote: "参考价格，需经官方支付网关验证后生效。",
-        maintMsg: "⚠️ 系统维护中。", correctXp: "正确！", alreadyXp: "已完成 ✓",
-        dayUnit: "天", savedMsg: "已保存 ✓"
-      }
-    };
+const K = {
+  pin: "lgx_pin", ann: "lgx_ann", maint: "lgx_maint", lang: "lgx_lang", theme: "lgx_theme",
+  xp: "lgx_xp", streak: "lgx_streak", course: "lgx_course", avatar: "lgx_avatar",
+  name: "lgx_name", bio: "lgx_bio", hist: "lgx_hist", offline: "lgx_off",
+  doneQuiz: "lgx_dq", doneLessons: "lgx_dl", doneCards: "lgx_dc", doneGames: "lgx_dg",
+  lastDay: "lgx_lastday", notes: "lgx_notes", ach: "lgx_ach", srs: "lgx_srs",
+  dailyDone: "lgx_daily", courseProg: "lgx_cprog", ttsVoice: "lgx_tts"
+};
 
-    const TABS = [
-      { id: "home", icon: "🏠" }, { id: "explore", icon: "🌐" }, { id: "map", icon: "🗺️" },
-      { id: "ai", icon: "🤖" }, { id: "practice", icon: "📘" }, { id: "profile", icon: "👑" }
-    ];
-
-    const LANGS = [
-      { code: "uz", name: "O'zbekcha", script: "Lotin / Kirill", dialects: "Toshkent, Samarqand", greet: "Assalomu alaykum!", tr: "As-sa-lo-mu a-lay-kum", tts: "tr-TR" },
-      { code: "en", name: "English", script: "Lotin", dialects: "US, UK, AU", greet: "Nice to meet you!", tr: "Nays tu miit yu", tts: "en-US" },
-      { code: "ru", name: "Русский", script: "Kirill", dialects: "Moskva, SPb", greet: "Здравствуйте!", tr: "Zdrav-stvuy-te", tts: "ru-RU" },
-      { code: "de", name: "Deutsch", script: "Lotin", dialects: "Standart, Shveytsariya", greet: "Guten Tag!", tr: "Gu-ten tak", tts: "de-DE" },
-      { code: "fr", name: "Français", script: "Lotin", dialects: "Parij, Kanada", greet: "Bonjour, enchanté!", tr: "Bon-jur, on-shante", tts: "fr-FR" },
-      { code: "es", name: "Español", script: "Lotin", dialects: "Ispaniya, Lotin Am.", greet: "¡Mucho gusto!", tr: "Mu-cho gus-to", tts: "es-ES" },
-      { code: "ar", name: "العربية", script: "Arab (RTL)", dialects: "Fusha, Misr", greet: "مرحباً بكم!", tr: "Mar-ha-ban bi-kum", tts: "ar-SA", rtl: true },
-      { code: "zh", name: "中文", script: "Iyeroglif + Pinyin", dialects: "Mandarin, Kanton", greet: "你好！", tr: "Nǐ hǎo!", tts: "zh-CN" },
-      { code: "ja", name: "日本語", script: "Kanji / Kana", dialects: "Tokio, Kansay", greet: "はじめまして", tr: "Ha-ji-me-ma-shi-te", tts: "ja-JP" },
-      { code: "ko", name: "한국어", script: "Hangul", dialects: "Seul, Pusan", greet: "안녕하세요!", tr: "An-nyeong-ha-se-yo", tts: "ko-KR" },
-      { code: "tr", name: "Türkçe", script: "Lotin", dialects: "Istanbul, Anadolu", greet: "Hoş geldiniz!", tr: "Hosh gel-di-niz", tts: "tr-TR" },
-      { code: "it", name: "Italiano", script: "Lotin", dialects: "Toskana, Rim", greet: "Piacere!", tr: "Pya-che-re", tts: "it-IT" }
-    ];
-
-    const COUNTRIES = [
-      { iso: "860", flag: "🇺🇿", name: "O'zbekiston", cap: "Toshkent", lang: "O'zbekcha", code: "tr-TR", grad: "from-cyan-900/50 via-obsidian-900 to-amber-900/40", phrases: ["Assalomu alaykum — Salom", "Katta rahmat — Rahmat", "Bu qancha turadi? — Narxi qancha?"], q: "'Katta rahmat'?", opts: ["Xayr", "Rahmat", "Qayerda?"], a: 1 },
-      { iso: "840", flag: "🇺🇸", name: "AQSh", cap: "Vashington", lang: "Inglizcha", code: "en-US", grad: "from-blue-950 via-obsidian-900 to-purple-950/50", phrases: ["How's it going? — Qalay?", "Could I get a coffee? — Kofe bering"], q: "Capital of USA?", opts: ["New York", "Washington, D.C.", "Boston"], a: 1 },
-      { iso: "826", flag: "🇬🇧", name: "Buyuk Britaniya", cap: "London", lang: "Inglizcha (UK)", code: "en-GB", grad: "from-slate-900 via-obsidian-900 to-indigo-950/60", phrases: ["Cheers, mate! — Rahmat!", "Excuse me — Kechirasiz"], q: "'Cheers' means:", opts: ["Thanks", "No", "Bye"], a: 0 },
-      { iso: "643", flag: "🇷🇺", name: "Rossiya", cap: "Moskva", lang: "Ruscha", code: "ru-RU", grad: "from-indigo-950 via-obsidian-900 to-rose-950/40", phrases: ["Здравствуйте — Salom", "Спасибо — Rahmat"], q: "Formal 'You' in Russian:", opts: ["Ты", "Вы", "Он"], a: 1 },
-      { iso: "276", flag: "🇩🇪", name: "Germaniya", cap: "Berlin", lang: "Nemischa", code: "de-DE", grad: "from-amber-950/40 via-obsidian-900 to-slate-900", phrases: ["Guten Tag — Xayrli kun", "Danke schön — Rahmat"], q: "Verb position in German main clause:", opts: ["1st", "2nd", "Last"], a: 1 },
-      { iso: "250", flag: "🇫🇷", name: "Fransiya", cap: "Parij", lang: "Fransuzcha", code: "fr-FR", grad: "from-violet-950/60 via-obsidian-900 to-pink-950/40", phrases: ["Bonjour — Salom", "Merci beaucoup — Rahmat"], q: "Polite shop greeting in France:", opts: ["Merci", "Bonjour", "Salut"], a: 1 },
-      { iso: "392", flag: "🇯🇵", name: "Yaponiya", cap: "Tokio", lang: "Yaponcha", code: "ja-JP", grad: "from-rose-950/50 via-obsidian-900 to-indigo-950", phrases: ["はじめまして — Tanishganimdan xursandman", "ありがとうございます — Rahmat"], q: "Capital of Japan:", opts: ["Osaka", "Tokyo", "Kyoto"], a: 1 },
-      { iso: "156", flag: "🇨🇳", name: "Xitoy", cap: "Pekin", lang: "Xitoycha", code: "zh-CN", grad: "from-red-950/50 via-obsidian-900 to-amber-950/40", phrases: ["你好 — Salom", "谢谢 — Rahmat"], q: "Primary Mandarin tones:", opts: ["2", "4 + neutral", "8"], a: 1 },
-      { iso: "410", flag: "🇰🇷", name: "Janubiy Koreya", cap: "Seul", lang: "Koreyscha", code: "ko-KR", grad: "from-sky-950/50 via-obsidian-900 to-violet-950", phrases: ["안녕하세요 — Salom", "감사합니다 — Rahmat"], q: "Korean alphabet name:", opts: ["Kanji", "Hangul", "Cyrillic"], a: 1 },
-      { iso: "756", flag: "🇨🇭", name: "Shveytsariya", cap: "Bern", lang: "DE / FR / IT / RM", code: "de-DE", grad: "from-emerald-950/40 via-obsidian-900 to-slate-900", phrases: ["Grüezi! — Salom", "Merci vilmal — Rahmat"], q: "National languages in Switzerland:", opts: ["2", "3", "4"], a: 2 }
-    ];
-
-    const PHRASES = [
-      { uz: "Salom", en: "Hello", ru: "Привет", ar: "مرحباً", tr: "Merhaba", zh: "你好" },
-      { uz: "Rahmat", en: "Thank you", ru: "Спасибо", ar: "شكراً", tr: "Teşekkürler", zh: "谢谢" },
-      { uz: "Yaxshimisiz?", en: "How are you?", ru: "Как дела?", ar: "كيف حالك؟", tr: "Nasılsınız?", zh: "你好吗？" },
-      { uz: "Men til o'rganyapman", en: "I am learning a language", ru: "Я изучаю язык", ar: "أنا أتعلم لغة", tr: "Dil öğreniyorum", zh: "我在学习语言" },
-      { uz: "Bu qancha turadi?", en: "How much is this?", ru: "Сколько это стоит?", ar: "كم سعر هذا؟", tr: "Bu ne kadar?", zh: "这个多少钱？" }
-    ];
-
-    const LESSONS = [
-      { title: "O'zbekcha mehmondo'stlik", level: "A1", text: "— Assalomu alaykum! Keling, choy iching.\n— Va alaykum assalom, katta rahmat!" },
-      { title: "English Business Intro", level: "B1", text: "Let us review the main goal today and build a clear step-by-step plan." },
-      { title: "日本語のあいさつ (Yaponcha)", level: "A1", text: "はじめまして (Hajimemashite) — よろしくお願いします (Yoroshiku onegaishimasu)." }
-    ];
-
-    const CARDS = [
-      { id: "c1", w: "Mehmondo'stlik", tr: "Meh-mon-do'st-lik", m: "Hospitality (UZ)" },
-      { id: "c2", w: "一期一会", tr: "Ichi-go ichi-e", m: "Once-in-a-lifetime moment (JA)" },
-      { id: "c3", w: "شكراً جزيلاً", tr: "Shukran jazeelan", m: "Thank you very much (AR)" },
-      { id: "c4", w: "Savoir-faire", tr: "Sav-uar-fer", m: "Practical skill & tact (FR)" },
-      { id: "c5", w: "화이팅", tr: "Hwaiting", m: "Good luck / You can do it! (KO)" }
-    ];
-
-    const AVATARS = ["🦊", "🦁", "🦅", "🐼", "🦉", "🐉", "🌟", "👑", "🚀", "💎"];
-
-    const state = {
-      tab: "home", lang: safeGet(K.lang, "uz"), theme: safeGet(K.theme, "dark"), sound: true,
-      xp: Number(safeGet(K.xp, "420")) || 420, streak: Number(safeGet(K.streak, "5")) || 5,
-      course: safeGet(K.course, "uz"), avatar: safeGet(K.avatar, "🦅"),
-      name: safeGet(K.name, "Explorer"), bio: safeGet(K.bio, "Polyglot & Global Culture Learner"),
-      trHist: safeJson(K.hist, []), offline: safeJson(K.offline, []),
-      doneQuiz: safeJson(K.doneQuiz, []), doneLessons: safeJson(K.doneLessons, []),
-      doneCards: safeJson(K.doneCards, []), doneGames: safeJson(K.doneGames, []),
-      trPreset: 0, trTo: "en", trResult: "", geo: null, mapMode: "globe",
-      rot: [-64, -38], zoom: 1, selCountry: "860", cardIdx: 0, flipped: false, lessonIdx: 0, gameIdx: 0,
-      chat: [{ r: "ai", t: "LINGOX AI: Assalomu alaykum! 👋" }], clicks: 0, timer: null, ownerOk: false
-    };
-
-    const t = (k) => (I18N[state.lang] || I18N.uz)[k] || I18N.uz[k] || k;
-    function esc(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }
-    function playTone(freq = 540) {
-      if (!state.sound) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.connect(g); g.connect(ctx.destination);
-        o.type = "sine"; o.frequency.setValueAtTime(freq, ctx.currentTime);
-        g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
-        o.start(); o.stop(ctx.currentTime + 0.15);
-      } catch {}
-    }
-    function toast(m) { const el = $("toast"); el.textContent = m; el.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hidden"), 2500); }
-    function addXp(n) { state.xp += n; safeSet(K.xp, String(state.xp)); playTone(660); }
-    function toggleModal(id, show) { const el = $(id); el.classList.toggle("hidden", !show); el.classList.toggle("flex", show); }
-
-    async function copyText(txt) {
-      const val = String(txt ?? "").trim(); if (!val) return;
-      try {
-        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(val);
-        else { const ta = document.createElement("textarea"); ta.value = val; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); }
-        toast(t("copied"));
-      } catch { toast("×"); }
-    }
-    function speak(txt, code = "en-US") {
-      if (!("speechSynthesis" in window)) return toast("TTS unavailable");
-      window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = code; window.speechSynthesis.speak(u);
-    }
-
-    function syncBanners() {
-      const ann = safeGet(K.ann, ""), maint = safeGet(K.maint, "0") === "1";
-      $("pinnedAnn").textContent = ann ? `📢 ${ann}` : ""; $("pinnedAnn").classList.toggle("hidden", !ann);
-      $("pinnedMaint").textContent = t("maintMsg"); $("pinnedMaint").classList.toggle("hidden", !maint);
-      $("annInp").value = ann; $("maintChk").checked = maint;
-    }
-
-    function initOwner() {
-      const openPin = () => {
-        state.clicks++; clearTimeout(state.timer); state.timer = setTimeout(() => (state.clicks = 0), 1600);
-        if (state.clicks >= 5) { state.clicks = 0; $("pinInp").value = ""; $("pinErr").classList.add("hidden"); toggleModal("ownerPinModal", true); $("pinInp").focus(); }
-      };
-      $("logoTrigger").onclick = openPin;
-      $("logoTrigger").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPin(); } };
-      $("btnPinClose").onclick = () => toggleModal("ownerPinModal", false);
-      $("btnDashClose").onclick = () => { toggleModal("ownerDashModal", false); state.ownerOk = false; };
-      const verifyPin = () => {
-        if ($("pinInp").value.trim() === safeGet(K.pin, "2026")) { state.ownerOk = true; toggleModal("ownerPinModal", false); syncBanners(); toggleModal("ownerDashModal", true); }
-        else $("pinErr").classList.remove("hidden");
-      };
-      $("btnPinOk").onclick = verifyPin;
-      $("pinInp").onkeydown = (e) => { if (e.key === "Enter") verifyPin(); };
-      document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleModal("ownerPinModal", false); toggleModal("ownerDashModal", false); state.ownerOk = false; } });
-      $("btnAnnSave").onclick = () => { if (!state.ownerOk) return; safeSet(K.ann, $("annInp").value.trim()); syncBanners(); toast(t("savedMsg")); };
-      $("btnAnnClear").onclick = () => { if (!state.ownerOk) return; safeSet(K.ann, ""); syncBanners(); };
-      $("maintChk").onchange = (e) => { if (!state.ownerOk) return; safeSet(K.maint, e.target.checked ? "1" : "0"); syncBanners(); };
-      $("btnSavePin").onclick = () => { const p = $("newPinInp").value.trim(); if (state.ownerOk && p.length >= 4) { safeSet(K.pin, p); $("newPinInp").value = ""; toast(t("savedMsg")); } };
-      $("btnResetAll").onclick = () => { if (state.ownerOk && confirm("Reset?")) { safeClear(); location.reload(); } };
-    }
-
-    function initParticles() {
-      const cv = $("bgParticles"), ctx = cv.getContext("2d");
-      if (!ctx) return;
-      const resize = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
-      resize(); window.addEventListener("resize", resize);
-      const dots = Array.from({ length: 32 }, () => ({
-        x: Math.random() * cv.width, y: Math.random() * cv.height,
-        r: Math.random() * 1.6 + 0.5, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, gold: Math.random() > 0.72
-      }));
-      let cleared = false;
-      const tick = () => {
-        if (state.theme === "dark") {
-          cleared = false; ctx.clearRect(0, 0, cv.width, cv.height);
-          for (const d of dots) {
-            d.x = (d.x + d.vx + cv.width) % cv.width; d.y = (d.y + d.vy + cv.height) % cv.height;
-            ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-            ctx.fillStyle = d.gold ? "rgba(229,184,75,0.35)" : "rgba(124,58,237,0.35)"; ctx.fill();
-          }
-        } else if (!cleared) { ctx.clearRect(0, 0, cv.width, cv.height); cleared = true; }
-        requestAnimationFrame(tick);
-      };
-      tick();
-    }
-
-    function renderNav() {
-      $("desktopNav").innerHTML = TABS.map((x) => `<button data-tab="${x.id}" type="button" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${state.tab === x.id ? "bg-royal-500 text-white shadow-lg" : "text-slate-300 hover:bg-obsidian-800"}"><span>${x.icon}</span><span>${esc(t(x.id))}</span></button>`).join("");
-      $("mobileNav").innerHTML = TABS.map((x) => `<button data-tab="${x.id}" type="button" class="flex flex-col items-center text-[10px] font-bold ${state.tab === x.id ? "text-gold-400" : "text-slate-400"}"><span class="text-base">${x.icon}</span><span>${esc(t(x.id))}</span></button>`).join("");
-      document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; renderNav(); renderPage(); }));
-    }
-
-    function renderPage() {
-      const root = $("mainView");
-      if (state.tab === "home") return drawHome(root);
-      if (state.tab === "explore") return drawExplore(root);
-      if (state.tab === "map") return drawMap(root);
-      if (state.tab === "ai") return drawAi(root);
-      if (state.tab === "practice") return drawPractice(root);
-      return drawProfile(root);
-    }
-
-    function drawHome(root) {
-      const cur = LANGS.find((l) => l.code === state.course) || LANGS[0], pct = Math.min(100, Math.round(state.xp / 10));
-      const circ = 163.36, dash = circ - (circ * pct) / 100;
-      const g1 = state.doneLessons.length > 0, g2 = state.doneCards.length > 0, g3 = state.doneQuiz.length > 0;
-      root.innerHTML = `
-        <div class="space-y-5">
-          <div class="glass p-6 bg-gradient-to-r from-obsidian-900 via-royal-600/20 to-obsidian-900 flex flex-wrap justify-between items-center gap-4">
-            <div class="flex items-center gap-4">
-              <svg width="64" height="64" class="-rotate-90 shrink-0"><circle cx="32" cy="32" r="26" stroke="#241d42" stroke-width="6" fill="none"/><circle cx="32" cy="32" r="26" stroke="#e5b84b" stroke-width="6" fill="none" stroke-dasharray="${circ}" stroke-dashoffset="${dash}" stroke-linecap="round"/></svg>
-              <div><span class="text-[11px] text-gold-400 font-bold uppercase">${esc(t("activeTrack"))}: ${esc(cur.name)} (${pct}%)</span><h2 class="text-2xl font-bold text-white font-display mt-0.5">${esc(t("welcome"))} ${state.avatar} ${esc(state.name)}</h2></div>
-            </div>
-            <div class="flex gap-3 text-center">
-              <div class="px-4 py-2 rounded-2xl bg-obsidian-950 border border-obsidian-700"><p class="text-[10px] text-slate-400">${esc(t("streak"))}</p><strong class="text-lg text-gold-400">🔥 ${state.streak}</strong></div>
-              <div class="px-4 py-2 rounded-2xl bg-obsidian-950 border border-obsidian-700"><p class="text-[10px] text-slate-400">${esc(t("xp"))}</p><strong class="text-lg text-royal-400">${state.xp} XP</strong></div>
-            </div>
-          </div>
-          <div class="glass p-4 space-y-2.5 text-xs">
-            <h3 class="text-sm font-bold text-white">🎯 ${esc(t("dailyGoals"))}</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 flex justify-between"><span>${esc(t("goalLesson"))}</span><strong class="${g1 ? "text-emerald-400" : "text-slate-400"}">${g1 ? "✓" : "0/1"}</strong></div>
-              <div class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 flex justify-between"><span>${esc(t("goalCard"))}</span><strong class="${g2 ? "text-emerald-400" : "text-slate-400"}">${g2 ? "✓" : "0/1"}</strong></div>
-              <div class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 flex justify-between"><span>${esc(t("goalQuiz"))}</span><strong class="${g3 ? "text-emerald-400" : "text-slate-400"}">${g3 ? "✓" : "0/1"}</strong></div>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">${COUNTRIES.map((c) => `<div data-cjump="${c.iso}" class="glass glass-hover p-3.5 bg-gradient-to-br ${c.grad} cursor-pointer space-y-1"><span class="text-xl">${c.flag}</span><h4 class="font-bold text-white truncate">${esc(c.name)}</h4><p class="text-[10px] text-slate-300 truncate">📍 ${esc(c.cap)}</p></div>`).join("")}</div>
-        </div>`;
-      root.querySelectorAll("[data-cjump]").forEach((el) => (el.onclick = () => { state.selCountry = el.dataset.cjump; state.tab = "map"; renderNav(); renderPage(); }));
-    }
-
-    function drawExplore(root) {
-      root.innerHTML = `<div class="space-y-4 text-xs"><div class="glass p-4 flex flex-wrap justify-between items-center gap-2"><h2 class="text-base font-bold text-white">🌐 ${esc(t("langsTitle"))}</h2><input id="langSearch" type="search" placeholder="${esc(t("searchPh"))}" class="bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-1.5 text-white w-48" /></div><div id="langGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div></div>`;
-      const draw = (q = "") => {
-        const list = LANGS.filter((l) => `${l.name} ${l.dialects} ${l.script}`.toLowerCase().includes(q.toLowerCase()));
-        $("langGrid").innerHTML = list.map((l) => `
-          <div class="glass glass-hover p-4 space-y-2.5 flex flex-col justify-between">
-            <div class="space-y-1">
-              <div class="flex justify-between"><h3 class="text-sm font-bold text-white">${esc(l.name)}</h3>${l.rtl ? `<span class="px-2 py-0.5 rounded bg-royal-600/30 text-royal-400 font-bold">RTL</span>` : ""}</div>
-              <p class="text-slate-400">${esc(l.script)} • ${esc(l.dialects)}</p>
-              <div class="p-2.5 rounded-xl bg-obsidian-950 border border-obsidian-700 flex justify-between items-center gap-2" dir="${l.rtl ? "rtl" : "ltr"}">
-                <div><p class="font-bold text-white">${esc(l.greet)}</p><p class="text-royal-400">${esc(l.tr)}</p></div>
-                <div class="flex gap-1"><button data-spk="${esc(l.greet)}" data-tts="${l.tts}" class="p-1.5 rounded bg-obsidian-800">🔊</button><button data-cpy="${esc(l.greet + " — " + l.tr)}" class="p-1.5 rounded bg-obsidian-800">📋</button></div>
-              </div>
-            </div>
-            <button data-setc="${l.code}" class="w-full py-2 rounded-xl font-bold ${state.course === l.code ? "bg-emerald-500/20 border border-emerald-500/40 text-emerald-300" : "bg-royal-500 text-white"}">${state.course === l.code ? esc(t("activeBtn")) : esc(t("selectBtn"))}</button>
-          </div>`).join("");
-        $("langGrid").querySelectorAll("[data-spk]").forEach((b) => (b.onclick = () => speak(b.dataset.spk, b.dataset.tts)));
-        $("langGrid").querySelectorAll("[data-cpy]").forEach((b) => (b.onclick = () => copyText(b.dataset.cpy)));
-        $("langGrid").querySelectorAll("[data-setc]").forEach((b) => (b.onclick = () => { state.course = b.dataset.setc; safeSet(K.course, state.course); playTone(520); toast(t("savedMsg")); draw($("langSearch").value); }));
-      };
-      $("langSearch").oninput = (e) => draw(e.target.value); draw();
-    }
-
-    async function drawMap(root) {
-      const c = COUNTRIES.find((x) => x.iso === state.selCountry) || COUNTRIES[0];
-      root.innerHTML = `
-        <div class="space-y-4 text-xs">
-          <div class="glass p-3.5 flex flex-wrap justify-between items-center gap-2">
-            <div class="flex gap-2"><button id="mGlobe" class="px-3 py-1.5 rounded-xl font-bold ${state.mapMode === "globe" ? "bg-royal-500 text-white" : "bg-obsidian-800"}">🌐 ${esc(t("globeBtn"))}</button><button id="mFlat" class="px-3 py-1.5 rounded-xl font-bold ${state.mapMode === "map" ? "bg-royal-500 text-white" : "bg-obsidian-800"}">🗺️ ${esc(t("flatBtn"))}</button><button id="mZin" class="px-2.5 py-1.5 rounded-xl bg-obsidian-800">+</button><button id="mZout" class="px-2.5 py-1.5 rounded-xl bg-obsidian-800">−</button></div>
-            <span id="mHover" class="text-gold-400 font-bold">${esc(c.name)}</span>
-          </div>
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-7 glass p-3"><svg id="mapSvg" viewBox="0 0 520 380" class="w-full h-[340px] rounded-xl bg-obsidian-950 border border-obsidian-700 cursor-grab select-none touch-none"></svg></div>
-            <div class="lg:col-span-5 glass p-3.5 space-y-1.5 max-h-[366px] overflow-y-auto">${COUNTRIES.map((x) => `<div data-iso="${x.iso}" class="p-2.5 rounded-xl border cursor-pointer flex justify-between items-center ${x.iso === c.iso ? "bg-royal-600/25 border-gold-500/60" : "bg-obsidian-950 border-obsidian-700"}"><span>${x.flag} <strong class="text-white">${esc(x.name)}</strong> (${esc(x.cap)})</span><span class="text-slate-400">${esc(x.lang)}</span></div>`).join("")}</div>
-          </div>
-          <div class="glass p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="space-y-2"><h3 class="text-base font-bold text-white">${c.flag} ${esc(c.name)} — ${esc(c.cap)}</h3>${c.phrases.map((p) => `<div class="p-2.5 rounded-xl bg-obsidian-950 border border-obsidian-700 flex justify-between items-center"><span class="text-white font-semibold">${esc(p)}</span><div class="flex gap-1"><button data-cs="${esc(p.split("—")[0].trim())}" class="p-1 bg-obsidian-800 rounded">🔊</button><button data-cc="${esc(p)}" class="p-1 bg-obsidian-800 rounded">📋</button></div></div>`).join("")}</div>
-            <div class="space-y-2"><h4 class="font-bold text-gold-400">${esc(t("miniQuiz"))}</h4><p class="text-white font-semibold">${esc(c.q)}</p>${c.opts.map((o, i) => `<button data-mq="${i}" class="w-full text-left px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 hover:border-royal-500">${esc(o)}</button>`).join("")}</div>
-          </div>
-        </div>`;
-
-      const updatePathsOnly = () => {
-        const svg = $("mapSvg"); if (!svg || !svg.isConnected || !state.geo) return;
-        const proj = state.mapMode === "globe" ? geoOrthographic().scale(165 * state.zoom).translate([260, 190]).rotate(state.rot) : geoNaturalEarth1().scale(95 * state.zoom).translate([260, 190]);
-        const pg = geoPath(proj), circle = svg.querySelector("circle");
-        if (circle) circle.setAttribute("r", String(165 * state.zoom));
-        svg.querySelectorAll("path[data-idx]").forEach((p) => p.setAttribute("d", pg(state.geo[Number(p.dataset.idx)]) || ""));
-      };
-
-      const initSvg = async () => {
-        const svg = $("mapSvg"); if (!svg) return;
-        if (!state.geo) {
-          try { const topo = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then((r) => r.json()); state.geo = feature(topo, topo.objects.countries).features; }
-          catch { if (svg.isConnected) svg.innerHTML = `<text x="260" y="190" text-anchor="middle" fill="#94a3b8" font-size="12">${esc(t("mapErr"))}</text>`; return; }
-        }
-        if (!svg.isConnected) return;
-        const proj = state.mapMode === "globe" ? geoOrthographic().scale(165 * state.zoom).translate([260, 190]).rotate(state.rot) : geoNaturalEarth1().scale(95 * state.zoom).translate([260, 190]);
-        const pg = geoPath(proj);
-        svg.innerHTML = (state.mapMode === "globe" ? `<circle cx="260" cy="190" r="${165 * state.zoom}" fill="#0b0816" stroke="#4c1d95" stroke-width="1.5"/>` : "") +
-          state.geo.map((f, idx) => {
-            const id = String(f.id || ""), fill = id === state.selCountry ? "#e5b84b" : COUNTRIES.some((x) => x.iso === id) ? "#6d28d9" : "#1e1b33";
-            return `<path data-idx="${idx}" data-id="${id}" data-nm="${esc(f.properties?.name || "")}" d="${pg(f) || ""}" fill="${fill}" stroke="#0f0b21" stroke-width="0.6" class="cursor-pointer hover:fill-royal-400"/>`;
-          }).join("");
-        svg.querySelectorAll("path[data-id]").forEach((p) => {
-          p.onmouseenter = () => { if ($("mHover")) $("mHover").textContent = p.dataset.nm || "Atlas"; };
-          p.onclick = () => (COUNTRIES.some((x) => x.iso === p.dataset.id) ? ((state.selCountry = p.dataset.id), drawMap(root)) : toast(p.dataset.nm));
-        });
-        let drag = null;
-        svg.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; try { svg.setPointerCapture(e.pointerId); } catch {} };
-        svg.onpointermove = (e) => { if (!drag || state.mapMode !== "globe") return; state.rot = [state.rot[0] + (e.clientX - drag.x) * 0.45, Math.max(-75, Math.min(75, state.rot[1] - (e.clientY - drag.y) * 0.45))]; drag = { x: e.clientX, y: e.clientY }; updatePathsOnly(); };
-        svg.onpointerup = (e) => { drag = null; try { if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId); } catch {} };
-        svg.onpointercancel = () => { drag = null; };
-      };
-
-      $("mGlobe").onclick = () => { state.mapMode = "globe"; drawMap(root); };
-      $("mFlat").onclick = () => { state.mapMode = "map"; drawMap(root); };
-      $("mZin").onclick = () => { state.zoom = Math.min(2.2, state.zoom + 0.25); updatePathsOnly(); };
-      $("mZout").onclick = () => { state.zoom = Math.max(0.75, state.zoom - 0.25); updatePathsOnly(); };
-      root.querySelectorAll("[data-iso]").forEach((el) => (el.onclick = () => { state.selCountry = el.dataset.iso; drawMap(root); }));
-      root.querySelectorAll("[data-cs]").forEach((b) => (b.onclick = () => speak(b.dataset.cs, c.code)));
-      root.querySelectorAll("[data-cc]").forEach((b) => (b.onclick = () => copyText(b.dataset.cc)));
-      root.querySelectorAll("[data-mq]").forEach((b) => (b.onclick = () => {
-        if (Number(b.dataset.mq) === c.a) {
-          if (!state.doneQuiz.includes(c.iso)) { state.doneQuiz.push(c.iso); safeSet(K.doneQuiz, JSON.stringify(state.doneQuiz)); addXp(25); toast(`${t("correctXp")} +25 XP ✓`); }
-          else toast(t("alreadyXp"));
-        } else toast("×");
-      }));
-      initSvg();
-    }function drawAi(root) {
-      root.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
-          <div class="glass p-5 space-y-3">
-            <div class="flex justify-between items-center"><h2 class="text-base font-bold text-white">🤖 ${esc(t("aiTitle"))}</h2><button id="btnCopyAi" class="px-2.5 py-1 rounded-lg bg-obsidian-800 text-gold-400 font-bold">📋 ${esc(t("copy"))}</button></div>
-            <div id="aiFeed" class="h-64 overflow-y-auto bg-obsidian-950 border border-obsidian-700 rounded-xl p-3 space-y-2">${state.chat.map((m) => `<div class="flex ${m.r === "u" ? "justify-end" : "justify-start"}"><div class="max-w-[85%] rounded-xl px-3 py-2 ${m.r === "u" ? "bg-royal-600 text-white" : "bg-obsidian-800 text-slate-200"}">${esc(m.t)}</div></div>`).join("")}</div>
-            <div class="flex gap-2">
-              <button id="btnAiMic" class="px-3 py-2 rounded-xl bg-obsidian-800 border border-obsidian-700" title="${esc(t("voiceBtn"))}">🎙️</button>
-              <input id="aiInp" type="text" placeholder="${esc(t("aiPh"))}" class="flex-1 bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
-              <button id="btnAiSend" class="px-4 py-2 rounded-xl bg-gold-500 text-obsidian-950 font-bold">${esc(t("sendBtn"))}</button>
-            </div>
-          </div>
-          <div class="glass p-5 space-y-3">
-            <h2 class="text-base font-bold text-white">🔤 ${esc(t("trTitle"))}</h2>
-            <select id="trPreset" class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white">${PHRASES.map((p, i) => `<option value="${i}" ${i === state.trPreset ? "selected" : ""}>${esc(p.uz)} (${esc(p.en)})</option>`).join("")}</select>
-            <div class="flex gap-2">
-              <select id="trTo" class="flex-1 bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white">
-                <option value="en" ${state.trTo === "en" ? "selected" : ""}>English</option><option value="ru" ${state.trTo === "ru" ? "selected" : ""}>Русский</option>
-                <option value="ar" ${state.trTo === "ar" ? "selected" : ""}>العربية</option><option value="tr" ${state.trTo === "tr" ? "selected" : ""}>Türkçe</option>
-                <option value="zh" ${state.trTo === "zh" ? "selected" : ""}>中文</option>
-              </select>
-              <button id="btnTrDo" class="px-4 py-2 rounded-xl bg-royal-500 text-white font-bold">${esc(t("trBtn"))}</button>
-            </div>
-            <div class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 flex justify-between items-center">
-              <span id="trOutTxt" class="text-sm font-bold text-gold-400">${esc(state.trResult || "...")}</span>
-              <div class="flex gap-1"><button id="btnTrSpk" class="p-1.5 bg-obsidian-800 rounded">🔊</button><button id="btnTrCpy" class="p-1.5 bg-obsidian-800 rounded">📋</button></div>
-            </div>
-            <div class="space-y-1 max-h-28 overflow-y-auto"><p class="text-slate-400 font-bold">${esc(t("histTitle"))}</p><div id="trHistList" class="space-y-1">${state.trHist.slice(0, 4).map((h) => `<div class="p-1.5 rounded bg-obsidian-950 border border-obsidian-700">${esc(h)}</div>`).join("")}</div></div>
-          </div>
-        </div>`;
-
-      const feed = $("aiFeed"); feed.scrollTop = feed.scrollHeight;
-      $("btnCopyAi").onclick = () => copyText(state.chat.map((m) => `${m.r}: ${m.t}`).join("\n"));
-      $("btnAiMic").onclick = () => {
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) return toast("STT unavailable");
-        const rec = new SR(); rec.onresult = (e) => { $("aiInp").value = e.results[0][0].transcript; }; rec.onerror = () => toast("Mic error"); rec.start();
-      };
-      const sendAi = () => {
-        const v = $("aiInp").value.trim(); if (!v) return;
-        state.chat.push({ r: "u", t: v });
-        const hit = PHRASES.find((p) => Object.values(p).some((w) => v.toLowerCase().includes(w.toLowerCase())));
-        state.chat.push({ r: "ai", t: hit ? `UZ "${hit.uz}" | EN "${hit.en}" | RU "${hit.ru}" | AR "${hit.ar}" | ZH "${hit.zh}"` : `"${v}" — ✓` });
-        playTone(480); drawAi(root);
-      };
-      $("btnAiSend").onclick = sendAi; $("aiInp").onkeydown = (e) => { if (e.key === "Enter") sendAi(); };
-      $("trPreset").onchange = (e) => { state.trPreset = Number(e.target.value); };
-      $("trTo").onchange = (e) => { state.trTo = e.target.value; };
-      $("btnTrDo").onclick = () => {
-        const item = PHRASES[state.trPreset] || PHRASES[0];
-        state.trResult = item[state.trTo]; state.trHist.unshift(`${item.uz} → ${state.trResult}`); state.trHist = state.trHist.slice(0, 8);
-        safeSet(K.hist, JSON.stringify(state.trHist)); $("trOutTxt").textContent = state.trResult;
-        $("trHistList").innerHTML = state.trHist.slice(0, 4).map((h) => `<div class="p-1.5 rounded bg-obsidian-950 border border-obsidian-700">${esc(h)}</div>`).join("");
-      };
-      $("btnTrSpk").onclick = () => state.trResult && speak(state.trResult, state.trTo);
-      $("btnTrCpy").onclick = () => state.trResult && copyText(state.trResult);
-    }
-
-    function drawPractice(root) {
-      const ls = LESSONS[state.lessonIdx], fc = CARDS[state.cardIdx % CARDS.length], off = state.offline.includes(state.lessonIdx);
-      const games = [{ id: "g1", q: "Katta rahmat", a: "Thank you", o: ["Thank you", "Goodbye", "Please"] }, { id: "g2", q: "Bonjour", a: "Salom (Fransuz)", o: ["Salom (Fransuz)", "Xayr", "Suv"] }];
-      const gm = games[state.gameIdx % games.length];
-
-      root.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div class="glass p-4 space-y-3">
-            <div class="flex justify-between items-center"><h3 class="text-sm font-bold text-white">📘 ${esc(t("lessonTitle"))}</h3><button id="btnOffSave" class="px-2.5 py-1 rounded-lg bg-obsidian-800 text-gold-400 font-bold">${off ? esc(t("savedOff")) : esc(t("saveOff"))}</button></div>
-            <div class="flex gap-1">${LESSONS.map((l, i) => `<button data-li="${i}" class="px-2.5 py-1 rounded-lg ${i === state.lessonIdx ? "bg-royal-500 text-white" : "bg-obsidian-800"}">${l.level}</button>`).join("")}</div>
-            <p class="font-bold text-gold-400">${esc(ls.title)}</p>
-            <p class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 whitespace-pre-wrap text-slate-200">${esc(ls.text)}</p>
-            <div class="flex gap-2"><button id="btnLsSpk" class="flex-1 py-2 rounded-xl bg-obsidian-800">🔊 ${esc(t("listenBtn"))}</button><button id="btnLsCpy" class="px-3 py-2 rounded-xl bg-obsidian-800 text-gold-400">📋</button><button id="btnLsXp" class="flex-1 py-2 rounded-xl bg-emerald-500 text-obsidian-950 font-bold">${esc(t("doneBtn"))}</button></div>
-          </div>
-          <div class="glass p-4 space-y-3 flex flex-col justify-between">
-            <h3 class="text-sm font-bold text-white">🗂️ ${esc(t("vocabTitle"))}</h3>
-            <div id="fcCard" class="p-6 rounded-xl bg-obsidian-950 border border-royal-500/40 text-center cursor-pointer space-y-1.5">
-              <p class="text-xl font-bold text-white">${esc(fc.w)}</p><p class="text-royal-400">${esc(fc.tr)}</p>
-              ${state.flipped ? `<p class="pt-2 border-t border-obsidian-700 text-emerald-400 font-bold">${esc(fc.m)}</p>` : `<p class="text-slate-400">${esc(t("flipHint"))}</p>`}
-            </div>
-            <div class="flex gap-2"><button id="btnFcNext" class="flex-1 py-2 rounded-xl bg-royal-500 text-white font-bold">${esc(t("nextBtn"))}</button><button id="btnFcCopy" class="px-3 py-2 rounded-xl bg-obsidian-800 text-gold-400">📋</button></div>
-          </div>
-          <div class="glass p-4 space-y-3">
-            <h3 class="text-sm font-bold text-white">🎙️ ${esc(t("speakTitle"))}</h3>
-            <p class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 text-white font-semibold">"Assalomu alaykum"</p>
-            <button id="btnSpeakLab" class="w-full py-2.5 rounded-xl bg-royal-500 text-white font-bold">🎙️ ${esc(t("speakStart"))}</button>
-            <p id="speakLabOut" class="hidden text-emerald-400 font-bold"></p>
-          </div>
-          <div class="glass p-4 space-y-3">
-            <h3 class="text-sm font-bold text-white">🎮 ${esc(t("gameTitle"))}</h3>
-            <p class="p-3 rounded-xl bg-obsidian-950 border border-obsidian-700 text-center text-base font-bold text-gold-400">${esc(gm.q)}</p>
-            <div class="space-y-1.5">${gm.o.map((opt) => `<button data-gm="${esc(opt)}" class="w-full py-2 rounded-xl bg-obsidian-800 hover:bg-royal-600 text-white font-semibold">${esc(opt)}</button>`).join("")}</div>
-          </div>
-        </div>`;
-
-      root.querySelectorAll("[data-li]").forEach((b) => (b.onclick = () => { state.lessonIdx = Number(b.dataset.li); drawPractice(root); }));
-      $("btnOffSave").onclick = () => { state.offline = off ? state.offline.filter((x) => x !== state.lessonIdx) : [...state.offline, state.lessonIdx]; safeSet(K.offline, JSON.stringify(state.offline)); drawPractice(root); };
-      $("btnLsSpk").onclick = () => speak(ls.text);
-      $("btnLsCpy").onclick = () => copyText(`${ls.title}\n${ls.text}`);
-      $("btnLsXp").onclick = () => { if (!state.doneLessons.includes(state.lessonIdx)) { state.doneLessons.push(state.lessonIdx); safeSet(K.doneLessons, JSON.stringify(state.doneLessons)); addXp(20); toast("+20 XP ✓"); } else toast(t("alreadyXp")); };
-      $("fcCard").onclick = () => { state.flipped = !state.flipped; drawPractice(root); };
-      $("btnFcNext").onclick = () => { if (!state.doneCards.includes(fc.id)) { state.doneCards.push(fc.id); safeSet(K.doneCards, JSON.stringify(state.doneCards)); addXp(15); toast("+15 XP ✓"); } state.flipped = false; state.cardIdx++; drawPractice(root); };
-      $("btnFcCopy").onclick = () => copyText(`${fc.w} (${fc.tr}) — ${fc.m}`);
-      $("btnSpeakLab").onclick = () => {
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) return toast("STT unavailable");
-        const rec = new SR(); rec.lang = "tr-TR";
-        rec.onresult = (e) => { $("speakLabOut").textContent = `✓ "${e.results[0][0].transcript}"`; $("speakLabOut").classList.remove("hidden"); };
-        rec.onerror = () => toast("Mic error"); rec.start();
-      };
-      root.querySelectorAll("[data-gm]").forEach((b) => (b.onclick = () => {
-        if (b.dataset.gm === gm.a) {
-          if (!state.doneGames.includes(gm.id)) { state.doneGames.push(gm.id); safeSet(K.doneGames, JSON.stringify(state.doneGames)); addXp(20); toast(`${t("correctXp")} +20 XP ✓`); }
-          else toast(`${t("correctXp")} (${t("alreadyXp")})`);
-          state.gameIdx++; drawPractice(root);
-        } else toast("×");
-      }));
-    }
-
-    function drawProfile(root) {
-      const u = t("dayUnit");
-      const plans = [
-        { d: `1 ${u}`, uzs: "3,000 UZS", st: "15 ⭐" }, { d: `7 ${u}`, uzs: "10,000 UZS", st: "50 ⭐" },
-        { d: `30 ${u}`, uzs: "30,000 UZS", st: "150 ⭐" }, { d: `90 ${u}`, uzs: "75,000 UZS", st: "375 ⭐" },
-        { d: `180 ${u}`, uzs: "130,000 UZS", st: "650 ⭐" }, { d: `365 ${u}`, uzs: "220,000 UZS", st: "1,100 ⭐" }
-      ];
-      const badges = [
-        { icon: "🚀", ok: state.xp >= 100, label: "100+ XP" }, { icon: "🔥", ok: state.streak >= 5, label: "5+ Streak" },
-        { icon: "🗺️", ok: state.doneQuiz.length >= 1, label: "Atlas" }, { icon: "🎓", ok: state.doneLessons.length >= 1, label: "Scholar" }
-      ];
-
-      root.innerHTML = `
-        <div class="space-y-5 text-xs">
-          <div class="glass p-5 space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-3">
-              <div class="flex items-center gap-3"><span class="text-4xl">${state.avatar}</span><div><h2 class="text-base font-bold text-white">${esc(state.name)}</h2><p class="text-gold-400 font-bold">${state.xp} XP • 🔥 ${state.streak}</p></div></div>
-              <div class="flex flex-wrap gap-2">
-                <button id="btnProfCopy" class="px-3 py-2 rounded-xl bg-obsidian-800 text-gold-400 font-bold">📋 ${esc(t("copy"))}</button>
-                <button id="btnProfExport" class="px-3 py-2 rounded-xl bg-obsidian-800 font-bold">${esc(t("exportBtn"))}</button>
-                <button id="btnCertDl" class="px-3 py-2 rounded-xl bg-gold-500 text-obsidian-950 font-bold">🎓 ${esc(t("certBtn"))}</button>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-2">${AVATARS.map((a) => `<button data-av="${a}" class="p-2 rounded-xl text-lg border ${state.avatar === a ? "border-gold-400 bg-royal-600/30" : "border-obsidian-700 bg-obsidian-950"}">${a}</button>`).join("")}</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="inpProfName" value="${esc(state.name)}" placeholder="${esc(t("editName"))}" class="bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
-              <input id="inpProfBio" value="${esc(state.bio)}" placeholder="${esc(t("editBio"))}" class="bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2 text-white" />
-            </div>
-            <button id="btnProfSave" class="px-4 py-2 rounded-xl bg-royal-500 text-white font-bold">${esc(t("saveBtn"))}</button>
-            <div class="pt-2 border-t border-obsidian-700"><p class="font-bold text-slate-300 mb-2">${esc(t("badgesTitle"))}</p><div class="flex flex-wrap gap-2">${badges.map((b) => `<span class="px-3 py-1.5 rounded-xl border ${b.ok ? "border-gold-400 bg-gold-500/10 text-gold-400" : "border-obsidian-700 opacity-50"}">${b.icon} ${b.label}</span>`).join("")}</div></div>
-          </div>
-          <div class="glass p-5 space-y-3"><h3 class="text-base font-bold text-white">👑 ${esc(t("premTitle"))}</h3><p class="text-slate-400">${esc(t("premNote"))}</p><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${plans.map((p) => `<div class="glass-hover p-4 rounded-xl bg-obsidian-950 border border-obsidian-700 space-y-2"><div class="flex justify-between font-bold"><span class="text-white">${esc(p.d)}</span><span class="text-royal-400">${p.st}</span></div><p class="text-lg font-extrabold text-gold-400">${p.uzs}</p><button data-plan="${esc(p.d)}" class="w-full py-2 rounded-xl bg-royal-500 text-white font-bold">${esc(t("selectBtn"))}</button></div>`).join("")}</div></div>
-        </div>`;
-
-      $("btnProfCopy").onclick = () => copyText(`LINGOX | ${state.avatar} ${state.name} | ${state.xp} XP | Streak: ${state.streak}`);
-      $("btnProfSave").onclick = () => { state.name = $("inpProfName").value.trim() || state.name; state.bio = $("inpProfBio").value.trim(); safeSet(K.name, state.name); safeSet(K.bio, state.bio); toast(t("savedMsg")); drawProfile(root); };
-      $("btnProfExport").onclick = () => { const url = URL.createObjectURL(new Blob([JSON.stringify({ name: state.name, bio: state.bio, xp: state.xp, streak: state.streak, course: state.course }, null, 2)], { type: "application/json" })); const a = document.createElement("a"); a.href = url; a.download = "lingox_profile.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
-      $("btnCertDl").onclick = () => {
-        const cv = document.createElement("canvas"); cv.width = 860; cv.height = 500;
-        const ctx = cv.getContext("2d"); if (!ctx) return;
-        ctx.fillStyle = "#080614"; ctx.fillRect(0, 0, 860, 500); ctx.strokeStyle = "#e5b84b"; ctx.lineWidth = 6; ctx.strokeRect(20, 20, 820, 460);
-        ctx.fillStyle = "#e5b84b"; ctx.font = "bold 30px sans-serif"; ctx.fillText("LINGOX CERTIFICATE", 120, 140);
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 42px sans-serif"; ctx.fillText(state.name, 120, 235);
-        ctx.fillStyle = "#a78bfa"; ctx.font = "20px sans-serif"; ctx.fillText(`Track: ${state.course.toUpperCase()} | XP: ${state.xp} | Streak: ${state.streak}`, 120, 300);
-        const a = document.createElement("a"); a.download = "LINGOX_Certificate.png"; a.href = cv.toDataURL(); a.click();
-      };
-      root.querySelectorAll("[data-av]").forEach((b) => (b.onclick = () => { state.avatar = b.dataset.av; safeSet(K.avatar, state.avatar); drawProfile(root); }));
-      root.querySelectorAll("[data-plan]").forEach((b) => (b.onclick = () => toast(`${b.dataset.plan} — ${t("premNote")}`)));
-    }
-
-    function setLang(l) {
-      state.lang = I18N[l] ? l : "uz"; safeSet(K.lang, state.lang);
-      document.documentElement.lang = state.lang; document.documentElement.dir = I18N[state.lang].dir;
-      $("langSel").value = state.lang; $("hdrTagline").textContent = t("tag");
-      syncBanners(); renderNav(); renderPage();
-    }
-
-    function setTheme(mode) {
-      state.theme = mode === "light" ? "light" : "dark"; safeSet(K.theme, state.theme);
-      document.documentElement.classList.toggle("dark", state.theme === "dark");
-      $("btnThemeToggle").textContent = state.theme === "dark" ? "☀️" : "🌙";
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      if (window.Telegram?.WebApp) { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); }
-      initParticles(); setTheme(state.theme); initOwner(); setLang(state.lang);
-      $("langSel").onchange = (e) => setLang(e.target.value);
-      $("btnThemeToggle").onclick = () => setTheme(state.theme === "dark" ? "light" : "dark");
-      $("btnSoundToggle").onclick = () => { state.sound = !state.sound; $("btnSoundToggle").textContent = state.sound ? "🔔" : "🔕"; };
-    });
-  </script>
-</body>
-</html>
+const I18N = {
+  uz: {
+    dir: "ltr", tag: "Har tilni o'rgan", home: "Bosh sahifa", explore: "Tillar", map: "Xarita",
+    ai: "AI & Tarjimon", practice: "Mashqlar", profile: "Profil", dictionary: "Lug'at",
+    leaderboard: "Reyting", achievements: "Yutuqlar", notebook: "Daftar", settings: "Sozlamalar",
+    copy: "Nusxalash", copied: "Nusxalandi ✓", welcome: "Xush kelibsiz!", activeTrack: "Faol kurs",
+    xp: "XP Ball", streak: "Streak", dailyGoals: "Kunlik Vazifalar",
+    goalLesson: "1 ta dars yakunlash", goalCard: "1 ta lug'at takrorlash", goalQuiz: "1 ta davlat testini yechish",
+    langsTitle: "Dunyo Tillari (12+)", searchPh: "Til qidirish...", activeBtn: "Faol kurs ✓", selectBtn: "Tanlash",
+    globeBtn: "3D Globus", flatBtn: "2D Xarita", miniQuiz: "Mini-Test", mapErr: "Xarita yuklanmadi (internet kerak).",
+    aiTitle: "AI Til Ustozi", trTitle: "Tezkor Tarjimon", trBtn: "Tarjima", histTitle: "Tarix:",
+    sendBtn: "Yuborish", aiPh: "Savol yoki gap yozing...", voiceBtn: "Ovoz",
+    lessonTitle: "Interaktiv Dars", vocabTitle: "Lug'at Kartochkasi", speakTitle: "Nutq Tekshiruvi",
+    gameTitle: "So'z O'yini", listenBtn: "Tinglash", doneBtn: "Yakunlash", saveOff: "Oflayn saqlash",
+    savedOff: "Oflayn ✓", flipHint: "(Ochish uchun bosing)", nextBtn: "Keyingi", speakStart: "Gapirish",
+    profTitle: "Profil & Yutuqlar", editName: "Ism", editBio: "Biografiya", saveBtn: "Saqlash",
+    exportBtn: "JSON Eksport", certBtn: "Sertifikat yuklash", badgesTitle: "Yutuq Nishonlari",
+    premTitle: "Premium Tariflar (Stars / Uzcard & Humo)",
+    premNote: "Taklif etilayotgan tariflar. To'lov rasmiy shlyuz tasdig'idan keyin faollashadi.",
+    maintMsg: "⚠️ Texnik profilaktika ishlari olib borilmoqda.", correctXp: "To'g'ri!",
+    alreadyXp: "Bu vazifa bajarilgan ✓", dayUnit: "kun", savedMsg: "Saqlandi ✓",
+    dictTitle: "So'z Boyligi Lug'ati", dictPh: "So'z qidirish (UZ/EN/RU/...)", noResults: "Natija topilmadi",
+    notesTitle: "Yozma Daftar", notesPh: "Yangi eslatma yozing...", notesAdd: "Qo'shish", notesEmpty: "Hali eslatmalar yo'q",
+    lbTitle: "Reyting Jadvali", lbYou: "Siz", lbTop: "TOP O'quvchilar",
+    achTitle: "Yutuqlar", achUnlocked: "Ochilgan", achLocked: "Yopiq",
+    setTitle: "Sozlamalar", setSound: "Ovoz effektlari", setTheme: "Mavzu", setLang: "Interfeys tili",
+    setTts: "TTS Ovoz tezligi", setExport: "Barcha ma'lumotlarni eksport qilish",
+    setImport: "Ma'lumotlarni import qilish", setReset: "Hammasini tozalash",
+    srsTitle: "SRS Takrorlash", srsDue: "Takrorlash vaqti keldi", srsDone: "Bugun hammasi bajarildi ✓",
+    days: "kun", hours: "soat", minutes: "daqiqa", justNow: "hozir"
+  },
+  en: {
+    dir: "ltr", tag: "Learn every lang", home: "Home", explore: "Explore", map: "World Map",
+    ai: "AI & Translator", practice: "Practice", profile: "Profile", dictionary: "Dictionary",
+    leaderboard: "Leaderboard", achievements: "Achievements", notebook: "Notebook", settings: "Settings",
+    copy: "Copy", copied: "Copied ✓", welcome: "Welcome back!", activeTrack: "Active Course",
+    xp: "XP Points", streak: "Streak", dailyGoals: "Daily Challenges",
+    goalLesson: "Complete 1 lesson", goalCard: "Review 1 flashcard", goalQuiz: "Pass 1 country quiz",
+    langsTitle: "World Languages (12+)", searchPh: "Search language...", activeBtn: "Active ✓", selectBtn: "Select",
+    globeBtn: "3D Globe", flatBtn: "2D Map", miniQuiz: "Mini Quiz", mapErr: "Map unavailable offline.",
+    aiTitle: "AI Language Tutor", trTitle: "Quick Translator", trBtn: "Translate", histTitle: "History:",
+    sendBtn: "Send", aiPh: "Write a phrase or question...", voiceBtn: "Voice",
+    lessonTitle: "Interactive Lesson", vocabTitle: "Vocabulary Flashcard", speakTitle: "Speaking Lab",
+    gameTitle: "Word Game", listenBtn: "Listen", doneBtn: "Complete", saveOff: "Save Offline",
+    savedOff: "Offline ✓", flipHint: "(Tap to reveal)", nextBtn: "Next", speakStart: "Speak Now",
+    profTitle: "Profile & Achievements", editName: "Display Name", editBio: "Biography", saveBtn: "Save",
+    exportBtn: "Export JSON", certBtn: "Download Certificate", badgesTitle: "Achievement Badges",
+    premTitle: "Premium Plans (Stars / Uzcard & Humo)",
+    premNote: "Illustrative pricing. Activation requires verified payment gateway confirmation.",
+    maintMsg: "⚠️ Maintenance mode is currently active.", correctXp: "Correct!",
+    alreadyXp: "Already completed ✓", dayUnit: "days", savedMsg: "Saved ✓",
+    dictTitle: "Vocabulary Dictionary", dictPh: "Search word (UZ/EN/RU/...)", noResults: "No results",
+    notesTitle: "Written Notebook", notesPh: "Write new note...", notesAdd: "Add", notesEmpty: "No notes yet",
+    lbTitle: "Leaderboard", lbYou: "You", lbTop: "TOP Learners",
+    achTitle: "Achievements", achUnlocked: "Unlocked", achLocked: "Locked",
+    setTitle: "Settings", setSound: "Sound Effects", setTheme: "Theme", setLang: "Interface Language",
+    setTts: "TTS Voice Speed", setExport: "Export All Data",
+    setImport: "Import Data", setReset: "Reset Everything",
+    srsTitle: "SRS Review", srsDue: "Time to review", srsDone: "All done for today ✓",
+    days: "days", hours: "hours", minutes: "minutes", justNow: "just now"
+  },
+  ru: {
+    dir: "ltr", tag: "Учи любой язык", home: "Главная", explore: "Языки", map: "Карта",
+    ai: "ИИ и Перевод", practice: "Практика", profile: "Профиль", dictionary: "Словарь",
+    leaderboard: "Рейтинг", achievements: "Достижения", notebook: "Блокнот", settings: "Настройки",
+    copy: "Копировать", copied: "Скопировано ✓", welcome: "С возвращением!", activeTrack: "Активный курс",
+    xp: "Очки XP", streak: "Серия", dailyGoals: "Ежедневные цели",
+    goalLesson: "Пройти 1 урок", goalCard: "Повторить 1 карточку", goalQuiz: "Пройти 1 тест страны",
+    langsTitle: "Языки мира (12+)", searchPh: "Поиск языка...", activeBtn: "Активен ✓", selectBtn: "Выбрать",
+    globeBtn: "3D Глобус", flatBtn: "2D Карта", miniQuiz: "Мини-тест", mapErr: "Карта недоступна офлайн.",
+    aiTitle: "ИИ Учитель", trTitle: "Быстрый переводчик", trBtn: "Перевести", histTitle: "История:",
+    sendBtn: "Отправить", aiPh: "Введите фразу или вопрос...", voiceBtn: "Голос",
+    lessonTitle: "Интерактивный урок", vocabTitle: "Карточка словаря", speakTitle: "Практика речи",
+    gameTitle: "Игра в слова", listenBtn: "Слушать", doneBtn: "Завершить", saveOff: "Офлайн",
+    savedOff: "Офлайн ✓", flipHint: "(Нажмите)", nextBtn: "Далее", speakStart: "Говорить",
+    profTitle: "Профиль и Достижения", editName: "Имя", editBio: "О себе", saveBtn: "Сохранить",
+    exportBtn: "Экспорт JSON", certBtn: "Скачать сертификат", badgesTitle: "Значки достижений",
+    premTitle: "Премиум тарифы (Stars / Uzcard и Humo)",
+    premNote: "Ориентировочные цены. Активация только после подтверждения платежа.",
+    maintMsg: "⚠️ Ведутся технические работы.", correctXp: "Верно!",
+    alreadyXp: "Уже выполнено ✓", dayUnit: "дн.", savedMsg: "Сохранено ✓",
+    dictTitle: "Словарь", dictPh: "Поиск слова...", noResults: "Нет результатов",
+    notesTitle: "Блокнот", notesPh: "Новая заметка...", notesAdd: "Добавить", notesEmpty: "Заметок пока нет",
+    lbTitle: "Рейтинг", lbYou: "Вы", lbTop: "ТОП учеников",
+    achTitle: "Достижения", achUnlocked: "Открыто", achLocked: "Закрыто",
+    setTitle: "Настройки", setSound: "Звуки", setTheme: "Тема", setLang: "Язык интерфейса",
+    setTts: "Скорость TTS", setExport: "Экспорт данных",
+    setImport: "Импорт данных", setReset: "Сбросить всё",
+    srsTitle: "SRS Повторение", srsDue: "Пора повторять", srsDone: "На сегодня всё ✓",
+    days: "дн.", hours: "ч.", minutes: "мин.", justNow: "только что"
+  },
+  ar: {
+    dir: "rtl", tag: "تعلّم كل لغة", home: "الرئيسية", explore: "اللغات", map: "الخريطة",
+    ai: "الذكاء والترجمة", practice: "التدريب", profile: "الملف", dictionary: "القاموس",
+    leaderboard: "الترتيب", achievements: "الإنجازات", notebook: "الدفتر", settings: "الإعدادات",
+    copy: "نسخ", copied: "تم النسخ ✓", welcome: "أهلاً بك!", activeTrack: "الدورة النشطة",
+    xp: "نقاط XP", streak: "سلسلة", dailyGoals: "التحديات اليومية",
+    goalLesson: "إكمال درس واحد", goalCard: "مراجعة بطاقة واحدة", goalQuiz: "اجتياز اختبار دولة",
+    langsTitle: "لغات العالم (+12)", searchPh: "ابحث عن لغة...", activeBtn: "نشط ✓", selectBtn: "اختر",
+    globeBtn: "كرة 3D", flatBtn: "خريطة 2D", miniQuiz: "اختبار قصير", mapErr: "الخريطة غير متاحة دون اتصال.",
+    aiTitle: "المعلم الذكي", trTitle: "المترجم السريع", trBtn: "ترجمة", histTitle: "السجل:",
+    sendBtn: "إرسال", aiPh: "اكتب جملة أو سؤالاً...", voiceBtn: "صوت",
+    lessonTitle: "درس تفاعلي", vocabTitle: "بطاقة المفردات", speakTitle: "مختبر التحدث",
+    gameTitle: "لعبة الكلمات", listenBtn: "استماع", doneBtn: "إكمال", saveOff: "حفظ دون نت",
+    savedOff: "محفوظ ✓", flipHint: "(اضغط للعرض)", nextBtn: "التالي", speakStart: "تحدث الآن",
+    profTitle: "الملف والإنجازات", editName: "الاسم", editBio: "نبذة", saveBtn: "حفظ",
+    exportBtn: "تصدير JSON", certBtn: "تحميل الشهادة", badgesTitle: "شارات الإنجاز",
+    premTitle: "باقات بريميوم", premNote: "أسعار توضيحية. التفعيل عبر بوابة الدفع الرسمية.",
+    maintMsg: "⚠️ وضع الصيانة مفعل حالياً.", correctXp: "صحيح!",
+    alreadyXp: "مكتمل مسبقاً ✓", dayUnit: "أيام", savedMsg: "تم الحفظ ✓",
+    dictTitle: "قاموس المفردات", dictPh: "ابحث عن كلمة...", noResults: "لا نتائج",
+    notesTitle: "الدفتر", notesPh: "اكتب ملاحظة جديدة...", notesAdd: "إضافة", notesEmpty: "لا ملاحظات بعد",
+    lbTitle: "الترتيب", lbYou: "أنت", lbTop: "أفضل المتعلمين",
+    achTitle: "الإنجازات", achUnlocked: "مفتوح", achLocked: "مغلق",
+    setTitle: "الإعدادات", setSound: "الأصوات", setTheme: "السمة", setLang: "لغة الواجهة",
+    setTts: "سرعة TTS", setExport: "تصدير البيانات",
+    setImport: "استيراد البيانات", setReset: "إعادة تعيين",
+    srsTitle: "مراجعة SRS", srsDue: "وقت المراجعة", srsDone: "كل شيء تم اليوم ✓",
+    days: "أيام", hours: "ساعات", minutes: "دقائق", justNow: "الآن"
+  },
+  tr: {
+    dir: "ltr", tag: "Her dili öğren", home: "Ana Sayfa", explore: "Diller", map: "Harita",
+    ai: "AI & Çeviri", practice: "Pratik", profile: "Profil", dictionary: "Sözlük",
+    leaderboard: "Sıralama", achievements: "Başarılar", notebook: "Defter", settings: "Ayarlar",
+    copy: "Kopyala", copied: "Kopyalandı ✓", welcome: "Hoş geldiniz!", activeTrack: "Aktif Kurs",
+    xp: "XP Puanı", streak: "Seri", dailyGoals: "Günlük Hedefler
