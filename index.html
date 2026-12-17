@@ -5533,7 +5533,127 @@
     }
   }, true);
 })();
-</script>
+<script>
+(function() {
+  // Havolani aqlli tarzda Embed / Video oqimiga aylantiruvchi funksiya
+  function smartParseMedia(rawUrl) {
+    if (!rawUrl) return { mode: 'video', src: '' };
+    const url = rawUrl.trim();
 
+    // To'g'ridan-to'g'ri .mp4, .webm, .m3u8 yoki galereyadan olingan blob
+    if (/\.(mp4|webm|ogg|m3u8)(\?.*)?$/i.test(url)  url.startsWith('blob:')  url.startsWith('data:video')) {
+      return { mode: 'video', src: url };
+    }
+
+    // YouTube (oddiy, shorts, youtu.be)
+    const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    if (yt && yt[1]) {
+      return { mode: 'iframe', src: 
+https://youtube-nocookie.com{yt[1]}?autoplay=1&playsinline=1&rel=0
+ };
+    }
+
+    // Instagram Reels / Post
+    const ig = url.match(/instagram\.com\/(?:p|reel|tv)\/([a-zA-Z0-9_-]+)/);
+    if (ig && ig[1]) {
+      return { mode: 'iframe', src: 
+https://instagram.com{ig[1]}/embed/
+ };
+    }
+
+    // Telegram post (t.me/kanal/123)
+    const tg = url.match(/t\.me\/([a-zA-Z0-9_]+)\/(\d+)/);
+    if (tg && tg[1] && tg[2]) {
+      return { mode: 'iframe', src: 
+https://t.me{tg[1]}/${tg[2]}?embed=1
+ };
+    }
+
+    // TikTok
+    const tt = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
+    if (tt && tt[1]) {
+      return { mode: 'iframe', src: 
+https://tiktok.com{tt[1]}
+ };
+    }
+
+    // Boshqa barcha havolalar (workers.dev, kino saytlar va h.k.) -> avval iframe, xato bersa video
+    return { mode: 'iframe', src: url };
+  }
+
+  // Qora ekran bo'lib qolgan <video> elementlarini avtomatik tuzatuvchi kuzatuvchi
+  function fixBlackScreenPlayers() {
+    document.querySelectorAll('video').forEach(video => {
+      if (video.dataset.uzkinoFixed) return;
+      const src = video.currentSrc  video.getAttribute('src')  '';
+      if (!src) return;
+
+      const parsed = smartParseMedia(src);
+
+      // Agar havola YouTube/Instagram/sayt bo'lsa, <video> o'rniga darhol <iframe> qo'yamiz
+      if (parsed.mode === 'iframe') {
+        video.dataset.uzkinoFixed = 'true';
+        const wrapper = video.parentElement;
+        if (wrapper) {
+          wrapper.style.position = 'relative';
+          const iframe = document.createElement('iframe');
+          iframe.src = parsed.src;
+          iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+          iframe.setAttribute('allowfullscreen', '');
+          iframe.style.cssText = 'width:100%;height:100%;min-height:230px;border:none;background:#000;display:block;';
+          video.style.display = 'none';
+          wrapper.insertBefore(iframe, video);
+          addFallbackSwitch(wrapper, video, iframe, src);
+        }
+      } else {
+        // Agar .mp4 yoki workers.dev xato bersa (qora ekran bo'lsa), avtomatik <iframe> ga o'tkazish
+        video.dataset.uzkinoFixed = 'true';
+        video.addEventListener('error', function() {
+          const wrapper = video.parentElement;
+          if (wrapper && !wrapper.querySelector('.uzkino-fallback-frame')) {
+            const iframe = document.createElement('iframe');
+            iframe.className = 'uzkino-fallback-frame';
+            iframe.src = src;
+            iframe.allow = 'autoplay; fullscreen';
+            iframe.setAttribute('allowfullscreen', '');
+            iframe.style.cssText = 'width:100%;height:100%;min-height:230px;border:none;background:#000;display:block;';
+            video.style.display = 'none';
+            wrapper.insertBefore(iframe, video);
+            addFallbackSwitch(wrapper, video, iframe, src);
+          }
+        }, { once: true });
+      }
+    });
+  }
+
+  // Pleyer ustiga zaxira rejim almashtirgich tugma qo'shish
+  function addFallbackSwitch(wrapper, video, iframe, rawUrl) {
+    if (wrapper.querySelector('.uzkino-mode-btn')) return;
+    const btn = document.createElement('button');
+
+btn.className = 'uzkino-mode-btn';
+    btn.textContent = 'Pleyer rejimini almashtirish';
+    btn.style.cssText = 'position:absolute;top:10px;right:10px;z-index:50;background:rgba(229,9,20,0.9);color:#fff;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;';
+    let isFrame = true;
+    btn.onclick = function(e) {
+      e.stopPropagation();
+      isFrame = !isFrame;
+      if (isFrame) {
+        video.style.display = 'none';
+        iframe.style.display = 'block';
+      } else {
+        iframe.style.display = 'none';
+        video.style.display = 'block';
+        video.src = rawUrl;
+        video.play().catch(() => {});
+      }
+    };
+    wrapper.appendChild(btn);
+  }
+
+  // Sahifa o'zgarganda har 600ms da pleyerni avtomatik tekshirish
+  setInterval(fixBlackScreenPlayers, 600);
+})();
+</script>
 </body>
 </html>
